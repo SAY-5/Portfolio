@@ -178,6 +178,8 @@ test('kernelcheck is searchable and both detail links use its verified CPU-model
 for (const [name, title, width] of [
   ['slotwise', 'Slotwise', 1440],
   ['waypoint', 'Waypoint', 390],
+  ['cartline', 'Cartline', 390],
+  ['quorum', 'Quorum', 1440],
 ]) {
   test(`${name} is searchable and clearly presents private source and a local preview`, async () => {
     await withPage(width, async (page) => {
