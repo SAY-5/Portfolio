@@ -73,6 +73,33 @@
   font-weight: 500;
 }
 
+.detail__availability {
+  color: var(--paper-dim);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.detail__preview {
+  padding: clamp(14px, 2vw, 24px);
+  margin: 0;
+}
+.detail__preview img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 700px;
+  object-fit: contain;
+  object-position: top;
+}
+.detail__preview figcaption {
+  margin-top: 14px;
+  color: var(--paper-dim);
+  font-size: 13px;
+  line-height: 1.6;
+}
+.detail__panel .detail__availability + .detail__availability {
+  margin-top: 12px;
+}
+
 /* The demo is the object on this page. It sits right under the head on one
    raised surface; the demo shell inside keeps its own layout but drops its
    hairlines so there is a single frame. */

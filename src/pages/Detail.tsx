@@ -5,7 +5,7 @@ import Arrow from '../components/Arrow';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
 import { projects, getProject } from '../data/projects';
 import { hasDemo } from '../lib/demoRegistry';
-import { getProjectDemoUrl } from '../lib/projectLinks';
+import { getProjectDemoUrl, getProjectSourceUrl } from '../lib/projectLinks';
 import DemoSlot from '../components/DemoSlot';
 import NotFound from './NotFound';
 import '../styles/detail.css';
@@ -25,7 +25,7 @@ export default function Detail() {
   const prev = idx > 0 ? projects[idx - 1] : null;
   const next = idx < projects.length - 1 ? projects[idx + 1] : null;
   const showcaseUrl = getProjectDemoUrl(project);
-  const githubUrl = `https://github.com/SAY-5/${project.name}`;
+  const githubUrl = getProjectSourceUrl(project);
   const demoReady = hasDemo(project.name);
 
   const item = {
@@ -66,26 +66,35 @@ export default function Detail() {
             {project.tagline}
           </motion.p>
           <motion.div className="detail__links" variants={item}>
-            <a
+            {showcaseUrl ? <a
               className="btn btn--solid"
               href={showcaseUrl}
               target="_blank"
               rel="noopener noreferrer"
             >
               Open the app <Arrow className="btn__arrow" />
-            </a>
-            <a
+            </a> : <span className="detail__availability">Local demo · not hosted</span>}
+            {githubUrl ? <a
               className="tlink detail__gh"
               href={githubUrl}
               target="_blank"
               rel="noreferrer"
             >
               <GitHubIcon size={13} /> SAY-5/{project.name}
-            </a>
+            </a> : <span className="detail__gh"><GitHubIcon size={13} /> Private repository</span>}
           </motion.div>
         </motion.header>
 
         {demoReady && <DemoSlot name={project.name} />}
+
+        {project.preview && (
+          <figure className="detail__preview surface">
+            <a href={project.preview.src} target="_blank" rel="noreferrer" aria-label={`Open full-size ${project.title} local demo screenshot`}>
+              <img src={project.preview.src} alt={project.preview.alt} width={project.preview.width} height={project.preview.height} loading="lazy" decoding="async" />
+            </a>
+            <figcaption>{project.preview.caption}</figcaption>
+          </figure>
+        )}
 
         <div className="detail__body">
           <div className="detail__main">
@@ -93,6 +102,13 @@ export default function Detail() {
               <h2 className="detail__h2">What it is</h2>
               <p className="detail__summary">{project.summary}</p>
             </section>
+
+            {project.validationNote && (
+              <section className="detail__section detail__validation">
+                <h2 className="detail__h2">Validation</h2>
+                <p className="detail__summary">{project.validationNote}</p>
+              </section>
+            )}
 
             <section className="detail__section">
               <h2 className="detail__h2">Notes</h2>
@@ -120,22 +136,22 @@ export default function Detail() {
             </div>
             <div className="detail__panel">
               <h2 className="detail__panel-title">Links</h2>
-              <a
+              {githubUrl ? <a
                 className="detail__link-row"
                 href={githubUrl}
                 target="_blank"
                 rel="noreferrer"
               >
                 <GitHubIcon size={13} /> Source on GitHub
-              </a>
-              <a
+              </a> : <p className="detail__availability">Source is kept in a private repository.</p>}
+              {showcaseUrl ? <a
                 className="detail__link-row"
                 href={showcaseUrl}
                 target="_blank"
                 rel="noopener noreferrer"
               >
                 <Arrow size={13} /> Standalone app
-              </a>
+              </a> : <p className="detail__availability">No hosted app is available. The preview shows the local system.</p>}
             </div>
           </aside>
         </div>

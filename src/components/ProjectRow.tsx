@@ -37,6 +37,7 @@ export default function ProjectRow({
         <span className="row__meta">
           <span className="row__lang">{project.language}</span>
           <span className="row__cat">{project.category}</span>
+          {project.sourceVisibility === 'private' && <span className="row__privacy">Private source</span>}
         </span>
       </Link>
     </li>

@@ -122,6 +122,7 @@
   .row__meta {
     grid-column: 2;
     flex-direction: row;
+    flex-wrap: wrap;
     gap: 14px;
     padding-top: 2px;
   }

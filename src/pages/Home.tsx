@@ -110,16 +110,16 @@ export default function Home() {
           </motion.h1>
 
           <motion.p className="hero__lede" variants={item}>
-            One block per public repo, {totalProjects} in all. Lit blocks are the
+            One block per project, {totalProjects} in all. Lit blocks are the
             selected projects. Hover for the name, click to open.
           </motion.p>
 
           <motion.p className="hero__metric" variants={item}>
             <span className="metric hero__count">{totalProjects}</span>
             <span className="hero__metric-cap">
-              public
+              engineering
               <br />
-              repos
+              projects
             </span>
           </motion.p>
 
@@ -180,7 +180,7 @@ export default function Home() {
           </ol>
           <div className="selected__more">
             <Link to="/work" className="btn btn--ghost">
-              All {totalProjects} repos
+              All {totalProjects} projects
             </Link>
           </div>
         </div>

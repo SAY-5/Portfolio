@@ -1,7 +1,7 @@
 # portfolio
 
 Sai Asish Y's portfolio (GitHub: [SAY-5](https://github.com/SAY-5)). One site
-that indexes public repos: systems and infrastructure work, agents, web
+that indexes projects: systems and infrastructure work, agents, web
 apps, and a few C++ experiments. There is a home page with the whole catalog
 rendered as one object, an index you can filter and search, and a page per
 project with a summary, the parts worth knowing, and usually a live demo.
@@ -67,8 +67,12 @@ automatically and loaded lazily on its own page. See
 `src/demos/CONVENTIONS.md`.
 
 An optional `demoUrl` in the project catalog points both outbound app links to
-a verified standalone deployment. Projects without an override retain their
-existing showcase destination.
+a verified standalone deployment. Public projects without an override retain
+their existing showcase destination. An explicit `demoUrl: null` omits hosted
+app links. Projects marked `sourceVisibility: 'private'` do not expose a public
+GitHub source link or inherit an unverified showcase URL. Slotwise and Waypoint
+use this private-project path, with screenshots of their local systems and
+explicit validation limits; their application source is not included here.
 
 ## License
 

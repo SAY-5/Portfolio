@@ -13,7 +13,10 @@ export type Project = {
   demoConcept: string;
   flagshipScore: number;
   isFlagship: boolean;
-  demoUrl?: string;
+  demoUrl?: string | null;
+  sourceVisibility?: 'public' | 'private';
+  validationNote?: string;
+  preview?: { src: string; alt: string; caption: string; width: number; height: number };
 };
 
 export const flagships: string[] = ["scanguard", "cloudshift", "agentdesk", "taskboard", "shopflow", "gradeview", "codelens", "learnloop", "scan-sequencer", "diagkit", "snapvault", "rideloop", "modelgate", "dispatchgrid", "failsafe", "playbook", "launchbridge", "expertloop", "panelist", "spoofline", "ledgermesh", "tradegraph", "conduit"];
@@ -3042,6 +3045,62 @@ export const projects: Project[] = [
     flagshipScore: 8,
     isFlagship: false,
     demoUrl: "https://say5-kernelcheck.vercel.app/",
+  },
+  {
+    name: "slotwise",
+    title: "Slotwise",
+    tagline: `Scheduling agent with durable preferences and explicit invitation approval`,
+    summary: `Slotwise keeps each user's contacts, working preferences, hard holds and flexible busy blocks in a SQLite Durable Object. It proposes times with explanations, then asks the user to approve the exact recipient, time and notification choice. Approved calendar actions pass through Waypoint's durable execution API and are recorded before transmission. If the calendar creates an event but its response is lost, the request stays visibly uncertain until read-only reconciliation finds the original event.`,
+    category: "Agents and Language",
+    language: "TypeScript",
+    stack: ["TypeScript", "Cloudflare Workers", "Durable Objects", "Google Calendar API", "OAuth 2.0", "Playwright"],
+    highlights: [
+      `Time suggestions respect IANA time zones, working hours, buffers, notice periods and reservations. Overlapping a flexible block requires separate consent; a hard conflict cannot be overridden.`,
+      `The authenticated tool checks current policy and availability again before sending. Duplicate approvals reuse the same action, while unknown outcomes retain their reservation and never trigger a blind second create.`,
+      `Google OAuth and Calendar adapters are implemented and tested against controlled HTTP responses. The working local demo uses a separate persistent fake calendar and sends no real invitations.`,
+      `Unit, actual Workers-runtime and browser tests cover scheduling, consent, access isolation, token-disconnect races, mobile interaction and lost-response recovery. A bounded local concurrency drill includes independent workspaces and competing bookings.`,
+    ],
+    demoConcept: `A local scheduling workspace with explained time suggestions, an exact invitation review and a durable execution timeline.`,
+    flagshipScore: 8,
+    isFlagship: false,
+    sourceVisibility: "private",
+    demoUrl: null,
+    validationNote: "Validated locally with a fake calendar and real Workers runtime. Live Google account behavior and Cloudflare deployment are unverified; no hosted app is linked here.",
+    preview: {
+      src: "/images/projects/slotwise.png",
+      width: 1280,
+      height: 1738,
+      alt: "Slotwise local workspace showing a meeting request and three explained time suggestions",
+      caption: "Screenshot of the working local demo with synthetic contacts. No real invitation was sent.",
+    },
+  },
+  {
+    name: "waypoint",
+    title: "Waypoint",
+    tagline: `Durable agent execution with ordered session actors and fenced Postgres jobs`,
+    summary: `Waypoint is a TypeScript execution engine that serializes each session's commands and tool calls in a SQLite Durable Object. It checkpoints workflow steps, records an external action before dispatch, and journals the outcome. Independent retryable work goes through a durable outbox to leased Postgres jobs processed by a separate Node worker. Slotwise uses its versioned API, while a separate hello workflow demonstrates the same runtime without scheduling-specific types.`,
+    category: "Infra and Distributed",
+    language: "TypeScript",
+    stack: ["TypeScript", "Cloudflare Workers", "Durable Objects", "Postgres", "Docker", "Node.js"],
+    highlights: [
+      `Session actors own checkpoints, approval and the effect ledger; Postgres owns job leases and audit projections. Transactional inbox deduplication handles outbox redelivery without claiming an atomic transaction across both stores.`,
+      `Jobs use short SKIP LOCKED claims, expiring leases and fencing tokens. Actual PostgreSQL tests kill a worker process, reclaim its expired lease and reject completion from the stale owner.`,
+      `Failure-injection tests cover actor eviction, a lost provider response after commit, repeated alarms, duplicate approvals and pinned workflow-version compatibility. Unknown effects reconcile by reading provider state instead of sending again.`,
+      `The local operator interface exposes checkpoints, pending approval, jobs and the event journal. Docker configuration packages the job worker and database bridge for repeatable local runs.`,
+    ],
+    demoConcept: `A local execution lab following a timer, leased job, approval and simulated effect through the persisted event journal.`,
+    flagshipScore: 8,
+    isFlagship: false,
+    sourceVisibility: "private",
+    demoUrl: null,
+    validationNote: "Validated locally with actual Durable Object eviction and a killed Node job worker. A hosted Cloudflare rolling deploy remains unverified; local fault tests do not establish production operation.",
+    preview: {
+      src: "/images/projects/waypoint.png",
+      width: 1280,
+      height: 1909,
+      alt: "Waypoint local execution timeline with a successful Postgres job waiting for explicit approval",
+      caption: "Screenshot of the local execution lab. The effect is simulated and the approval remains explicit.",
+    },
   },
 ];
 

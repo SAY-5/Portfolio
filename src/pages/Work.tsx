@@ -101,9 +101,9 @@ export default function Work() {
         <h1 className="work__metric">
           <span className="metric work__count">{projects.length}</span>
           <span className="work__metric-cap">
-            public
+            engineering
             <br />
-            repos
+            projects
           </span>
         </h1>
         <p className="work__lede">

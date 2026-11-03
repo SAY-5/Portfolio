@@ -12,7 +12,7 @@ export default function SiteFooter() {
           </p>
           <p className="site-footer__line">
             Systems and infrastructure work, agent platforms, web applications,
-            and a set of smaller experiments, all public on GitHub.
+            and a set of smaller experiments. Source availability is noted on each project.
           </p>
         </div>
         <div className="site-footer__right">
