@@ -18,9 +18,10 @@ export default function ProjectRow({
   animIndex = 0,
   variant = 'index',
 }: Props) {
+  const liveDemo = project.sourceVisibility === 'private' && project.demoUrl;
   const style = { '--i': Math.min(animIndex, 14) } as CSSProperties;
   return (
-    <li className={`row row--${variant}`} style={style}>
+    <li className={`row row--${variant}${liveDemo ? " row--live" : ""}`} style={style}>
       <Link to={`/p/${project.name}`} className="row__link">
         <span className="row__idx mono num" aria-hidden="true">
           {pad(number)}
@@ -40,6 +41,12 @@ export default function ProjectRow({
           {project.sourceVisibility === 'private' && <span className="row__privacy">Private source</span>}
         </span>
       </Link>
+      {liveDemo && (
+        <a className="row__demo" href={liveDemo} target="_blank" rel="noopener noreferrer"
+          aria-label={`Open ${project.title} live demo`}>
+          Live demo <span aria-hidden="true">↗</span>
+        </a>
+      )}
     </li>
   );
 }

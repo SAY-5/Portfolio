@@ -191,6 +191,10 @@ for (const [name, title, width, validation = /hosted/i, hasPreview = true] of [
       assert.equal(await row.count(), 1);
       assert.match(await row.innerText(), /Private source/);
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'private project rows must not overflow horizontally');
+      const direct = page.getByRole('link', { name: `Open ${title} live demo`, exact: true });
+      assert.equal(await direct.count(), 1);
+      assert.equal(await direct.getAttribute('href'), `https://say5-live-labs.vercel.app/${name}`);
+      assert.equal(await direct.isVisible(), true);
       await row.click();
       await page.getByRole('heading', { name: title, exact: true }).waitFor();
       assert.equal(await page.locator(`a[href="https://github.com/SAY-5/${name}"]`).count(), 0);
