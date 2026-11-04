@@ -182,6 +182,8 @@ for (const [name, title, width, validation = /hosted/i, hasPreview = true] of [
   ['quorum', 'Quorum', 1440],
   ['gangway', 'Gangway', 1440, /checkpoint/i, false],
   ['fencepost', 'Fencepost', 390, /runtime|sandbox/i, false],
+  ['servd', 'Servd', 390, /inference|model/i, false],
+  ['podwhy', 'Podwhy', 1440, /approval|evidence/i, false],
 ]) {
   test(`${name} is searchable and clearly presents private source and validation`, async () => {
     await withPage(width, async (page) => {
