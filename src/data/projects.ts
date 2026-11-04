@@ -3064,8 +3064,8 @@ export const projects: Project[] = [
     flagshipScore: 8,
     isFlagship: false,
     sourceVisibility: "private",
-    demoUrl: null,
-    validationNote: "Validated locally with a fake calendar and real Workers runtime. Live Google account behavior and Cloudflare deployment are unverified; no hosted app is linked here.",
+    demoUrl: "https://say5-live-labs.vercel.app/slotwise",
+    validationNote: "The hosted workerd demo gives each visitor a separate synthetic calendar. A browser test proposed three times, booked the approved invitation and recovered its journal on reload. Google Calendar and email delivery are disabled in the demo.",
     preview: {
       src: "/images/projects/slotwise.png",
       width: 1280,
@@ -3092,8 +3092,8 @@ export const projects: Project[] = [
     flagshipScore: 8,
     isFlagship: false,
     sourceVisibility: "private",
-    demoUrl: null,
-    validationNote: "Validated locally with actual Durable Object eviction and a killed Node job worker. A hosted Cloudflare rolling deploy remains unverified; local fault tests do not establish production operation.",
+    demoUrl: "https://say5-live-labs.vercel.app/waypoint",
+    validationNote: "The hosted workerd engine journals each session in SQLite Durable Objects. A browser test completed a PostgreSQL job, reconnected and approved a synthetic tool effect. A second visitor could not open that run.",
     preview: {
       src: "/images/projects/waypoint.png",
       width: 1280,
@@ -3120,8 +3120,8 @@ export const projects: Project[] = [
     flagshipScore: 8,
     isFlagship: false,
     sourceVisibility: "private",
-    demoUrl: null,
-    validationNote: "GitHub's Docker acceptance verified 100 concurrent checkouts against 20 units of stock, compensation and three process-crash recovery points using DynamoDB Local, an SQS-compatible service and synthetic payments. The preview shows the local lab. Live AWS deployment remains unverified; no hosted app is linked here.",
+    demoUrl: "https://say5-live-labs.vercel.app/cartline",
+    validationNote: "The hosted Java services use DynamoDB Local, ElasticMQ and synthetic payments. A declined order restored all 40 units. A subsequent approval sold exactly one. CI separately tests concurrent checkouts and crash recovery.",
     preview: {
       src: "/images/projects/cartline.png",
       width: 1280,
@@ -3148,8 +3148,8 @@ export const projects: Project[] = [
     flagshipScore: 8,
     isFlagship: false,
     sourceVisibility: "private",
-    demoUrl: null,
-    validationNote: "GitHub CI passed native tests and a real five-node Docker fault run whose 117-operation history passed the bounded checker. The local preview uses actual Java nodes. Apache Ratis provides consensus; production deployment and authenticated TLS between peers remain unverified.",
+    demoUrl: "https://say5-live-labs.vercel.app/quorum",
+    validationNote: "The hosted gateway talks to five Java processes on one machine. A browser test observed one leader and four followers, wrote and compared a value, then replayed the original receipt after a later write. Apache Ratis supplies the consensus engine.",
     preview: {
       src: "/images/projects/quorum.png",
       width: 1280,
@@ -3175,8 +3175,8 @@ export const projects: Project[] = [
     flagshipScore: 8,
     isFlagship: false,
     sourceVisibility: "private",
-    demoUrl: null,
-    validationNote: "In a three-node kind cluster, GitHub CI killed rank 1 while checkpoint 8 was incomplete and restarted the operator during recovery. Both original worker pods were replaced across two worker nodes. Both ranks loaded the same step-4 checkpoint and finished step 12 with model, optimizer, RNG and training position exactly matching an uninterrupted run.",
+    demoUrl: "https://say5-live-labs.vercel.app/gangway",
+    validationNote: "The hosted two-rank PyTorch trial kills a worker during checkpoint 8. Both ranks resume at step 4 and reach step 12 with tensors matching an uninterrupted run. The separate three-node Kubernetes test verified that the Go operator replaced both pods.",
   },
   {
     name: "fencepost",
@@ -3195,8 +3195,8 @@ export const projects: Project[] = [
     flagshipScore: 8,
     isFlagship: false,
     sourceVisibility: "private",
-    demoUrl: null,
-    validationNote: "A live Kubernetes lab verified both tenants’ admission rules and fail-closed behavior during a webhook outage. The same inference image returned class 1 and score 12 under Kata and runc. The node verifier matched the Kata sandbox to a live QEMU process with a KVM descriptor and caught a deliberately misconfigured Kata class running under runc.",
+    demoUrl: "https://say5-live-labs.vercel.app/fencepost",
+    validationNote: "The hosted Go validator accepts or denies a Pod admission request for the selected namespace and runtime. The classifier also accepts live inputs. A separate Kubernetes hardware run verified the Kata sandbox with a QEMU process holding a KVM descriptor.",
   },
 ];
 

@@ -175,7 +175,7 @@ test('kernelcheck is searchable and both detail links use its verified CPU-model
   });
 });
 
-for (const [name, title, width, validation = /local/i, hasPreview = true] of [
+for (const [name, title, width, validation = /hosted/i, hasPreview = true] of [
   ['slotwise', 'Slotwise', 1440],
   ['waypoint', 'Waypoint', 390],
   ['cartline', 'Cartline', 390],
@@ -194,8 +194,8 @@ for (const [name, title, width, validation = /local/i, hasPreview = true] of [
       await row.click();
       await page.getByRole('heading', { name: title, exact: true }).waitFor();
       assert.equal(await page.locator(`a[href="https://github.com/SAY-5/${name}"]`).count(), 0);
-      assert.equal(await page.getByRole('link', { name: 'Open the app', exact: false }).count(), 0);
-      assert.equal(await page.getByRole('link', { name: 'Standalone app', exact: false }).count(), 0);
+      assert.equal(await page.getByRole('link', { name: 'Open the app', exact: false }).getAttribute('href'), `https://say5-live-labs.vercel.app/${name}`);
+      assert.equal(await page.getByRole('link', { name: 'Standalone app', exact: false }).getAttribute('href'), `https://say5-live-labs.vercel.app/${name}`);
       assert.match(await page.locator('.detail__links').innerText(), /Private repository/);
       assert.match(await page.locator('.detail__validation').innerText(), validation);
       if (hasPreview) {
