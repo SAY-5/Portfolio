@@ -175,13 +175,15 @@ test('kernelcheck is searchable and both detail links use its verified CPU-model
   });
 });
 
-for (const [name, title, width] of [
+for (const [name, title, width, validation = /local/i, hasPreview = true] of [
   ['slotwise', 'Slotwise', 1440],
   ['waypoint', 'Waypoint', 390],
   ['cartline', 'Cartline', 390],
   ['quorum', 'Quorum', 1440],
+  ['gangway', 'Gangway', 1440, /checkpoint/i, false],
+  ['fencepost', 'Fencepost', 390, /runtime|sandbox/i, false],
 ]) {
-  test(`${name} is searchable and clearly presents private source and a local preview`, async () => {
+  test(`${name} is searchable and clearly presents private source and validation`, async () => {
     await withPage(width, async (page) => {
       await page.goto(`${origin}/work?q=${name}`);
       await page.getByRole('searchbox', { name: 'Search projects' }).waitFor();
@@ -195,14 +197,16 @@ for (const [name, title, width] of [
       assert.equal(await page.getByRole('link', { name: 'Open the app', exact: false }).count(), 0);
       assert.equal(await page.getByRole('link', { name: 'Standalone app', exact: false }).count(), 0);
       assert.match(await page.locator('.detail__links').innerText(), /Private repository/);
-      assert.match(await page.locator('.detail__validation').innerText(), /local/i);
-      const preview = page.locator('.detail__preview img');
-      await preview.waitFor();
-      await preview.scrollIntoViewIfNeeded();
-      await page.waitForFunction(() => {
-        const image = document.querySelector('.detail__preview img');
-        return image?.complete && image.naturalWidth > 0;
-      });
+      assert.match(await page.locator('.detail__validation').innerText(), validation);
+      if (hasPreview) {
+        const preview = page.locator('.detail__preview img');
+        await preview.waitFor();
+        await preview.scrollIntoViewIfNeeded();
+        await page.waitForFunction(() => {
+          const image = document.querySelector('.detail__preview img');
+          return image?.complete && image.naturalWidth > 0;
+        });
+      }
       assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true);
       if (process.env.SCREENSHOTS_DIR) {
         await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
