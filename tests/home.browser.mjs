@@ -7,6 +7,7 @@ import { importTypeScript } from './helpers/import-typescript.mjs';
 
 const { NUMBERS_URL, openSourceFallback, showcaseNames } = await importTypeScript('src/data/site.ts');
 const { projects } = await importTypeScript('src/data/projects.ts');
+const { showcaseMedia } = await importTypeScript('src/data/showcaseMedia.ts');
 
 const executablePath = process.env.CHROME_PATH || (
   process.platform === 'darwin'
@@ -41,9 +42,10 @@ const CORS = { 'access-control-allow-origin': '*' };
 const numbersResponse = (status, body) => (route) => route.fulfill({ status, headers: CORS, contentType: 'application/json', body });
 
 // numbers.json is always answered locally, so no test reaches the network for it.
-async function withPage(width, run, { numbers = numbersResponse(404, '') } = {}) {
+async function withPage(width, run, { numbers = numbersResponse(404, ''), init } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 1000 }, reducedMotion: 'reduce' });
   await context.route(NUMBERS_URL, numbers);
+  if (init) await context.addInitScript(init);
   const page = await context.newPage();
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -263,3 +265,198 @@ for (const [label, status, body] of [
     }, { numbers: numbersResponse(status, body) });
   });
 }
+
+test('the sound switch starts off and flips with each click', async () => {
+  await withPage(1280, async (page) => {
+    await openHome(page);
+    const toggle = page.getByRole('button', { name: 'Sound', exact: true });
+    const pressed = (want) => page.waitForFunction(
+      (value) => document.querySelector('.site-nav__sound')?.getAttribute('aria-pressed') === value,
+      want,
+    );
+    // The name matches the visible label, which the header sets in capitals.
+    assert.match(await toggle.innerText(), /^sound$/i);
+    assert.equal(await toggle.getAttribute('aria-pressed'), 'false');
+    await toggle.click();
+    await pressed('true');
+    await toggle.click();
+    await pressed('false');
+  });
+});
+
+test('the static home has no scene controls or loops and shows every reveal', async () => {
+  await withPage(1280, async (page) => {
+    await openHome(page);
+    assert.equal(await page.locator('.hero__view').count(), 0, 'no Solid / Wire switch without the scene');
+    assert.equal(await page.locator('.showcase__live').count(), 0, 'no animated loops without motion');
+    const reveals = await page.locator('[data-reveal]').evaluateAll((els) => els.map((el) => ({
+      name: `${el.tagName.toLowerCase()}.${el.className}`,
+      opacity: getComputedStyle(el).opacity,
+      transform: getComputedStyle(el).transform,
+    })));
+    assert.ok(reveals.length > 10, 'sections mark their parts for reveal');
+    for (const { name, opacity, transform } of reveals) {
+      assert.equal(opacity, '1', `${name} is hidden`);
+      assert.equal(transform, 'none', `${name} is shifted`);
+    }
+    const lines = await page.locator('[data-reveal="lines"] .line > span').evaluateAll((els) => els.map((el) => getComputedStyle(el).transform));
+    assert.ok(lines.length > 0);
+    assert.deepEqual([...new Set(lines)], ['none'], 'heading lines sit in place');
+  });
+});
+
+// Every visible header control lies inside the viewport.
+const headerOverflow = (page) => page.locator('.site-header a, .site-header button').evaluateAll((els) => els
+  .filter((el) => el.getClientRects().length > 0)
+  .map((el) => ({ name: el.getAttribute('aria-label') || el.textContent.trim(), rect: el.getBoundingClientRect() }))
+  .filter(({ rect }) => rect.left < 0 || rect.right > innerWidth)
+  .map(({ name }) => name));
+const displayed = (page, selector) => page.locator(selector).evaluate((el) => getComputedStyle(el).display !== 'none');
+
+test('the header drops the Home link and keeps a worded search at 390px', async () => {
+  await withPage(390, async (page) => {
+    await openHome(page);
+    await page.evaluate(() => document.fonts.ready.then(() => undefined));
+    assert.equal(await displayed(page, '.site-nav__home'), false, 'Home link is hidden');
+    assert.equal(await displayed(page, '.brand__name'), true, 'name still shows above 380px');
+    const search = page.getByRole('button', { name: 'Search projects', exact: true });
+    // The header sets its labels in capitals.
+    assert.match(await search.innerText(), /^search$/i);
+    assert.equal(await displayed(page, '.site-nav__search kbd'), false, 'no shortcut hint on a phone');
+    assert.deepEqual(await headerOverflow(page), []);
+  });
+});
+
+test('the header fits a 320px phone with the mark standing in for the name', async () => {
+  await withPage(320, async (page) => {
+    await openHome(page);
+    assert.equal(await displayed(page, '.brand__name'), false, 'name text is hidden');
+    assert.equal(await displayed(page, '.brand__mark'), true, 'the mark still links home');
+    assert.deepEqual(await headerOverflow(page), []);
+    assert.equal(await noHorizontalOverflow(page), true, 'home must not overflow horizontally');
+  });
+});
+
+test('the project page heading carries the shared title transition name, and only it does', async () => {
+  await withPage(1280, async (page) => {
+    await page.goto(`${origin}/p/scanguard`);
+    const h1 = page.locator('h1');
+    await h1.waitFor();
+    assert.equal(await h1.innerText(), projects.find((p) => p.name === 'scanguard').title);
+    const named = await page.evaluate(() => [...document.querySelectorAll('*')]
+      .filter((el) => getComputedStyle(el).viewTransitionName === 'project-title')
+      .map((el) => el.tagName));
+    assert.deepEqual(named, ['H1']);
+  });
+});
+
+// Runs in the page: records each view transition, how it ends, and any
+// animation on the travelling title.
+function trackTransitions() {
+  window.__vt = { started: 0, settled: 0, problems: [], titleMotion: [] };
+  const start = document.startViewTransition?.bind(document);
+  if (!start) return;
+  document.startViewTransition = (...args) => {
+    const transition = start(...args);
+    window.__vt.started += 1;
+    transition.ready.then(() => {
+      for (const animation of document.getAnimations()) {
+        const pseudo = animation.effect?.pseudoElement ?? '';
+        const ms = animation.effect.getComputedTiming().duration;
+        if (pseudo.includes('(project-title)') && ms > 1) window.__vt.titleMotion.push(`${pseudo} ${ms}ms`);
+      }
+    }, (error) => window.__vt.problems.push(`${error.name}: ${error.message}`));
+    const settle = () => {
+      window.__vt.settled += 1;
+    };
+    transition.finished.then(settle, settle);
+    return transition;
+  };
+}
+
+async function openProjectFromRow(page) {
+  await page.goto(`${origin}/work?q=scanguard`);
+  await page.locator('.rows a[href="/p/scanguard"]').click();
+  await page.waitForURL((url) => url.pathname === '/p/scanguard');
+  await page.locator('h1').waitFor();
+  await page.waitForFunction(() => window.__vt.started > 0 && window.__vt.settled === window.__vt.started);
+}
+
+test('opening a project from a row and coming back runs clean view transitions', async () => {
+  await withPage(1280, async (page) => {
+    await openProjectFromRow(page);
+    await page.goBack();
+    await page.waitForURL((url) => url.pathname === '/work');
+    await page.locator('.rows a[href="/p/scanguard"]').waitFor();
+    await page.waitForFunction(() => window.__vt.started >= 2 && window.__vt.settled === window.__vt.started);
+    // A duplicate view-transition-name, for one, rejects `ready` with InvalidStateError.
+    assert.deepEqual(await page.evaluate(() => window.__vt.problems), []);
+  }, { init: trackTransitions });
+});
+
+test('going Back while a project is still opening raises no page error', async () => {
+  await withPage(1280, async (page) => {
+    await page.goto(`${origin}/work?q=scanguard`);
+    const row = page.locator('.rows a[href="/p/scanguard"]');
+    await row.waitFor();
+    // Back as soon as the address changes, before the opening transition has
+    // started animating, which is when the browser skips it and rejects.
+    await page.evaluate(() => new Promise((resolve) => {
+      document.querySelector('.rows a[href="/p/scanguard"]').click();
+      const step = () => {
+        if (location.pathname !== '/p/scanguard') return requestAnimationFrame(step);
+        history.back();
+        resolve();
+      };
+      step();
+    }));
+    await page.waitForURL((url) => url.pathname === '/work');
+    await row.waitFor();
+    await page.waitForFunction(() => !document.getAnimations().some((a) => a.effect?.pseudoElement?.startsWith('::view-transition')));
+    // One more task, so a rejection from the skipped transition would have surfaced.
+    await page.evaluate(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  });
+});
+
+test('with reduced motion the project title does not travel', async () => {
+  await withPage(1280, async (page) => {
+    await openProjectFromRow(page);
+    assert.deepEqual(await page.evaluate(() => window.__vt.titleMotion), []);
+  }, { init: trackTransitions });
+});
+
+test('every showcase still loads at the size it declares', async () => {
+  await withPage(1280, async (page) => {
+    await openHome(page);
+    const stills = page.locator('.showcase__still');
+    assert.equal(await stills.count(), showcaseNames.length);
+    for (const [i, name] of showcaseNames.entries()) {
+      const media = showcaseMedia[name];
+      const still = stills.nth(i);
+      assert.equal(await still.getAttribute('src'), media.poster, `${name} still`);
+      await still.scrollIntoViewIfNeeded();
+      await page.waitForFunction((el) => el.complete, await still.elementHandle());
+      const size = await still.evaluate((el) => [el.naturalWidth, el.naturalHeight]);
+      assert.ok(size[0] > 0, `${name} still did not load`);
+      assert.deepEqual(size, [media.width, media.height], `${name} still size`);
+    }
+  });
+});
+
+test('every showcase loop decodes at the size it declares', async () => {
+  // Loops only mount with the scene running, so decode each file directly.
+  const loops = showcaseNames.map((name) => [name, showcaseMedia[name]]).filter(([, media]) => media.live);
+  assert.equal(loops.length, showcaseNames.length, 'every showcase project has a loop');
+  await withPage(1280, async (page) => {
+    await openHome(page);
+    const sizes = await page.evaluate((sources) => Promise.all(sources.map(async (src) => {
+      const img = new Image();
+      img.src = src;
+      await img.decode().catch(() => undefined);
+      return [img.naturalWidth, img.naturalHeight];
+    })), loops.map(([, media]) => media.live));
+    loops.forEach(([name, media], i) => {
+      assert.deepEqual(sizes[i], [media.liveWidth, media.liveHeight], `${name} loop size`);
+    });
+  });
+});
