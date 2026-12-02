@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { flagshipProjects } from '../../data/projects';
 import { totalProjects } from '../../data/stats';
 import {
@@ -10,6 +10,7 @@ import {
 } from '../../data/site';
 
 const fmt = new Intl.NumberFormat('en-US');
+const delay = (n: number) => ({ '--rd': n }) as CSSProperties;
 
 // Reads the figures the GitHub profile publishes daily; keeps the built-in
 // ones when that file cannot be read.
@@ -90,10 +91,10 @@ export default function OpenSource() {
     <section className="oss" data-scene="ring" aria-labelledby="oss-title">
       <div className="oss__stage" data-scene-open="">
         <div className="wrap oss__inner">
-          <h2 id="oss-title" className="oss__title">
+          <h2 id="oss-title" className="oss__title" data-reveal="">
             Open source
           </h2>
-          <p className="oss__figure">
+          <p className="oss__figure" data-reveal="" style={delay(1)}>
             <CountUp value={numbers.mergedElsewhere} />
             <span className="oss__caption">
               merged pull requests in
@@ -101,25 +102,25 @@ export default function OpenSource() {
               projects outside this account
             </span>
           </p>
-          <p className="oss__text">
+          <p className="oss__text" data-reveal="" style={delay(2)}>
             Changes merged into other people&rsquo;s projects across the JavaScript, Python, Go, and
             Rust ecosystems.
           </p>
           <ul className="oss__stats">
-            <li>
+            <li data-reveal="" style={delay(3)}>
               <b className="metric">{fmt.format(numbers.publicRepos)}</b>
               <span>public repositories, not counting forks</span>
             </li>
-            <li>
+            <li data-reveal="" style={delay(4)}>
               <b className="metric">{totalProjects}</b>
               <span>projects in the catalog</span>
             </li>
-            <li>
+            <li data-reveal="" style={delay(5)}>
               <b className="metric">{flagshipProjects.length}</b>
               <span>selected, each with a live demo</span>
             </li>
           </ul>
-          <p className="oss__note mono">
+          <p className="oss__note mono" data-reveal="" style={delay(6)}>
             Figures read from{' '}
             <a className="tlink" href={site.links.github} target="_blank" rel="noreferrer">
               github.com/SAY-5

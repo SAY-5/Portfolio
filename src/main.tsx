@@ -12,6 +12,19 @@ import RouteError from './pages/RouteError';
 // Lets the header show the right modifier key for the search shortcut.
 if (/Mac|iPhone|iPad/.test(navigator.platform)) document.documentElement.classList.add('is-mac');
 
+// Navigating again while a page transition is still running makes the browser
+// skip it and reject its promise. That is expected, not a failure.
+window.addEventListener('unhandledrejection', (event) => {
+  const reason: unknown = event.reason;
+  if (
+    reason instanceof DOMException &&
+    reason.name === 'AbortError' &&
+    /transition/i.test(reason.message)
+  ) {
+    event.preventDefault();
+  }
+});
+
 // A data router, because view transitions on navigation need one.
 const router = createBrowserRouter([
   {

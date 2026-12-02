@@ -117,6 +117,56 @@ body:has(.home) .site-header {
   }
 }
 
+/* Scroll reveals. Only with the scene running; otherwise everything shows. */
+.home--live [data-reveal] {
+  opacity: 0;
+  transform: translateY(24px);
+  transition:
+    opacity 0.9s var(--ease-out),
+    transform 0.9s var(--ease-out);
+  transition-delay: calc(var(--rd, 0) * 75ms);
+}
+.home--live [data-reveal][data-revealed='true'] {
+  opacity: 1;
+  transform: none;
+}
+/* A heading revealed line by line from behind its own baseline. */
+[data-reveal='lines'] .line {
+  display: block;
+  overflow: hidden;
+  padding-block: 0.06em 0.17em;
+  margin-block: -0.06em -0.17em;
+}
+[data-reveal='lines'] .line > span {
+  display: block;
+}
+.home--live [data-reveal='lines'] {
+  opacity: 1;
+  transform: none;
+}
+.home--live [data-reveal='lines'] .line > span {
+  transform: translateY(108%);
+  transition: transform 1.05s var(--ease-out);
+  transition-delay: calc(var(--rd, 0) * 110ms);
+}
+.home--live [data-reveal='lines'][data-revealed='true'] .line > span {
+  transform: none;
+}
+
+/* The hero's type drifts apart and fades as the page scrolls on. */
+.home--live .hero__inner {
+  opacity: calc(1 - var(--hp, 0) * 1.25);
+}
+.home--live .hero[data-faded] .hero__inner {
+  visibility: hidden;
+}
+.home--live .hero__title-a {
+  transform: translate3d(0, calc(var(--hp, 0) * -60px), 0);
+}
+.home--live .hero__title-b {
+  transform: translate3d(0, calc(var(--hp, 0) * -150px), 0);
+}
+
 /* ---------- Boot ---------- */
 .boot {
   position: fixed;
@@ -324,11 +374,48 @@ body:has(.home) .site-header {
   padding-bottom: 0.3em;
 }
 
-.hero__cue {
+.hero__mid {
   grid-column: 5 / 9;
   grid-row: 3;
   justify-self: center;
   align-self: end;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+}
+/* Solid or wire: a two-way switch for how the scene is drawn. */
+.hero__view {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: rgba(11, 12, 10, 0.5);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.hero__view button {
+  padding: 6px 13px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--paper-dim);
+  font: 500 11px/1 var(--sans);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color var(--dur) ease,
+    background var(--dur) ease;
+}
+.hero__view button:hover {
+  color: var(--text-strong);
+}
+.hero__view button[aria-pressed='true'] {
+  background: var(--lime);
+  color: var(--lime-ink);
+}
+.hero__cue {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -726,11 +813,31 @@ button.btn--solid {
   background: var(--lime-deep);
 }
 .showcase__url {
+  min-width: 0;
   font-size: 11px;
   color: var(--paper-faint);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.showcase__pause {
+  margin-left: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--paper-dim);
+  font: 500 10.5px/1 var(--sans);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition:
+    color var(--dur) ease,
+    border-color var(--dur) ease;
+}
+.showcase__pause:hover {
+  color: var(--text-strong);
+  border-color: var(--lime-line);
 }
 .showcase__screen {
   position: relative;
@@ -756,8 +863,12 @@ button.btn--solid {
   object-fit: cover;
   object-position: 50% 0%;
 }
-/* The capture is taller than the frame: the active one pans down and back. */
-.showcase--pinned .showcase__shot.is-active img {
+/* The loop of the demo running sits over the still once it has loaded. */
+.showcase__shot .showcase__live {
+  object-position: 50% 50%;
+}
+/* A still without a loop is taller than the frame: it pans down and back. */
+.showcase--pinned .showcase__shot.is-active:not(.has-live) img {
   animation: shot-pan 16s cubic-bezier(0.45, 0, 0.55, 1) 1.2s infinite alternate;
 }
 @keyframes shot-pan {
@@ -873,6 +984,7 @@ button.btn--solid {
 }
 .showcase__cards {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: clamp(48px, 10vw, 80px);
   margin-top: 32px;
 }
@@ -1367,7 +1479,7 @@ body:has(.home) .site-footer {
   .hero__count {
     font-size: clamp(64px, 18vw, 96px);
   }
-  .hero__cue {
+  .hero__mid {
     display: none;
   }
   .hero__cta {

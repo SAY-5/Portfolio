@@ -1,5 +1,6 @@
 import { NavLink, Link } from 'react-router-dom';
 import GitHubIcon from './GitHubIcon';
+import SoundToggle from './SoundToggle';
 
 type Props = { onSearch: () => void };
 
@@ -9,10 +10,10 @@ export default function SiteHeader({ onSearch }: Props) {
       <div className="wrap site-header__inner">
         <Link to="/" className="brand" aria-label="Sai Asish Y, home" viewTransition>
           <span className="brand__mark">SAY-5</span>
-          Sai Asish Y
+          <span className="brand__name">Sai Asish Y</span>
         </Link>
         <nav className="site-nav" aria-label="Primary">
-          <NavLink to="/" end viewTransition>
+          <NavLink to="/" end viewTransition className="site-nav__home">
             Home
           </NavLink>
           <NavLink to="/work" viewTransition>
@@ -30,6 +31,7 @@ export default function SiteHeader({ onSearch }: Props) {
               <span className="site-nav__mod" />K
             </kbd>
           </button>
+          <SoundToggle />
           <a
             className="site-nav__gh"
             aria-label="GitHub profile"

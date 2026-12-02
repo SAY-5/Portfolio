@@ -59,9 +59,9 @@ export default function Detail() {
               </>
             )}
           </motion.p>
-          <motion.h1 className="detail__title" variants={item}>
+          <h1 className="detail__title" style={{ viewTransitionName: 'project-title' }}>
             {project.title}
-          </motion.h1>
+          </h1>
           <motion.p className="detail__tagline" variants={item}>
             {project.tagline}
           </motion.p>

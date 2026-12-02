@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useViewTransitionState } from 'react-router-dom';
 import Arrow from '../Arrow';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { useScrollFrame } from '../../hooks/useScrollFrame';
 import { sectionProgress, stepIndex } from '../../lib/scrollTimeline';
 import { sceneStore } from '../../lib/sceneStore';
 import { scrollToY } from '../../lib/smoothScroll';
+import { play } from '../../lib/sound';
 import { hasDemo } from '../../lib/demoRegistry';
 import { getProjectDemoUrl } from '../../lib/projectLinks';
 import { flagshipProjects, projects, type Project } from '../../data/projects';
@@ -41,18 +42,29 @@ function demoHost(project: Project): string | null {
   return url ? url.replace(/^https?:\/\//, '') : null;
 }
 
-function Media({ project, active }: { project: Project; active: boolean }) {
+// `shown`: this project's picture is the visible one. `playing`: its loop of
+// the demo running is mounted, which also restarts it from the first frame.
+function Media({
+  project,
+  shown,
+  playing,
+}: {
+  project: Project;
+  shown: boolean;
+  playing: boolean;
+}) {
   const media = showcaseMedia[project.name];
   if (!media) {
     return (
-      <div className={`showcase__shot showcase__shot--text${active ? ' is-active' : ''}`}>
+      <div className={`showcase__shot showcase__shot--text${shown ? ' is-active' : ''}`}>
         <p>{project.demoConcept}</p>
       </div>
     );
   }
   return (
-    <div className={`showcase__shot${active ? ' is-active' : ''}`}>
+    <div className={`showcase__shot${shown ? ' is-active' : ''}${media.live ? ' has-live' : ''}`}>
       <img
+        className="showcase__still"
         src={media.poster}
         alt={`${project.title} demo running`}
         width={media.width}
@@ -60,15 +72,36 @@ function Media({ project, active }: { project: Project; active: boolean }) {
         loading="lazy"
         decoding="async"
       />
+      {playing && media.live && (
+        <img
+          className="showcase__live"
+          src={media.live}
+          alt=""
+          aria-hidden="true"
+          width={media.liveWidth}
+          height={media.liveHeight}
+          loading="lazy"
+          decoding="async"
+        />
+      )}
     </div>
   );
 }
 
 function Copy({ project, onRunDemo }: { project: Project; onRunDemo: Run }) {
+  // The title travels to the project page's heading when this link opens it.
+  // Coming back it does not: the showcase may be far down the page by then.
+  const [opened, setOpened] = useState(false);
+  const travelling = useViewTransitionState(`/p/${project.name}`) && opened;
   return (
     <>
       <p className="showcase__idx mono num">{pad3(NUMBER.get(project.name) ?? 0)}</p>
-      <h3 className="showcase__title">{project.title}</h3>
+      <h3
+        className="showcase__title"
+        style={travelling ? { viewTransitionName: 'project-title' } : undefined}
+      >
+        {project.title}
+      </h3>
       <p className="showcase__tagline">{project.tagline}</p>
       <p className="showcase__meta">
         <span>{project.language}</span>
@@ -76,7 +109,12 @@ function Copy({ project, onRunDemo }: { project: Project; onRunDemo: Run }) {
       </p>
       <p className="showcase__fact">{FACT.get(project.name)}</p>
       <div className="showcase__actions">
-        <Link to={`/p/${project.name}`} className="btn btn--solid" viewTransition>
+        <Link
+          to={`/p/${project.name}`}
+          className="btn btn--solid"
+          viewTransition
+          onClick={() => setOpened(true)}
+        >
           Open project <Arrow className="btn__arrow" />
         </Link>
         {hasDemo(project.name) && (
@@ -89,13 +127,16 @@ function Copy({ project, onRunDemo }: { project: Project; onRunDemo: Run }) {
   );
 }
 
+// `loops`: set when the frame's loops can play, with the switch that stops them.
 function Frame({
   project,
   onRunDemo,
+  loops,
   children,
 }: {
   project: Project;
   onRunDemo: Run;
+  loops?: { playing: boolean; toggle: () => void };
   children: ReactNode;
 }) {
   const host = demoHost(project);
@@ -109,6 +150,16 @@ function Frame({
           <i />
         </span>
         <span className="showcase__url mono">{host ?? `${project.name}, local demo`}</span>
+        {loops && (
+          <button
+            type="button"
+            className="showcase__pause"
+            aria-label={loops.playing ? 'Pause the demo previews' : 'Play the demo previews'}
+            onClick={loops.toggle}
+          >
+            {loops.playing ? 'Pause' : 'Play'}
+          </button>
+        )}
       </figcaption>
       <div className="showcase__screen">
         {children}
@@ -131,6 +182,9 @@ function Frame({
 function Pinned({ onRunDemo }: { onRunDemo: Run }) {
   const ref = useRef<HTMLElement>(null);
   const [active, setActive] = useState(0);
+  // The previews loop on their own, so the visitor can stop them.
+  const [playing, setPlaying] = useState(true);
+  const loops = { playing, toggle: () => setPlaying((on) => !on) };
 
   useScrollFrame((y, vh) => {
     const el = ref.current;
@@ -146,6 +200,14 @@ function Pinned({ onRunDemo }: { onRunDemo: Run }) {
     return () => {
       sceneStore.activeName = null;
     };
+  }, [active]);
+
+  // A soft step as the showcase moves on, but not for the one it starts on.
+  const sounded = useRef(active);
+  useEffect(() => {
+    if (sounded.current === active) return;
+    sounded.current = active;
+    play('step');
   }, [active]);
 
   const goTo = (i: number) => {
@@ -192,9 +254,14 @@ function Pinned({ onRunDemo }: { onRunDemo: Run }) {
             ))}
           </ul>
 
-          <Frame project={project} onRunDemo={onRunDemo}>
+          <Frame project={project} onRunDemo={onRunDemo} loops={loops}>
             {ITEMS.map((p, i) => (
-              <Media key={p.name} project={p} active={i === active} />
+              <Media
+                key={p.name}
+                project={p}
+                shown={i === active}
+                playing={playing && i === active}
+              />
             ))}
           </Frame>
 
@@ -225,8 +292,12 @@ function Pinned({ onRunDemo }: { onRunDemo: Run }) {
 }
 
 // Narrow screens: one project after another, no pinning.
-function Stacked({ onRunDemo }: { onRunDemo: Run }) {
+function Stacked({ onRunDemo, moving }: { onRunDemo: Run; moving: boolean }) {
   const ref = useRef<HTMLElement>(null);
+  // Only the card in the middle of the screen plays its loop.
+  const [onScreen, setOnScreen] = useState<string | null>(null);
+  const [playing, setPlaying] = useState(true);
+  const loops = moving ? { playing, toggle: () => setPlaying((on) => !on) } : undefined;
 
   useEffect(() => {
     const el = ref.current;
@@ -235,8 +306,10 @@ function Stacked({ onRunDemo }: { onRunDemo: Run }) {
     const io = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.isIntersecting)
-            sceneStore.activeName = (entry.target as HTMLElement).dataset.project ?? null;
+          if (!entry.isIntersecting) continue;
+          const name = (entry.target as HTMLElement).dataset.project ?? null;
+          sceneStore.activeName = name;
+          setOnScreen(name);
         }
       },
       { rootMargin: '-45% 0px -45% 0px' },
@@ -263,9 +336,9 @@ function Stacked({ onRunDemo }: { onRunDemo: Run }) {
         </header>
         <ol className="showcase__cards">
           {ITEMS.map((p) => (
-            <li key={p.name} className="showcase__card" data-project={p.name}>
-              <Frame project={p} onRunDemo={onRunDemo}>
-                <Media project={p} active />
+            <li key={p.name} className="showcase__card" data-project={p.name} data-reveal="">
+              <Frame project={p} onRunDemo={onRunDemo} loops={loops}>
+                <Media project={p} shown playing={moving && playing && p.name === onScreen} />
               </Frame>
               <div className="showcase__copy">
                 <Copy project={p} onRunDemo={onRunDemo} />
@@ -283,5 +356,9 @@ function Stacked({ onRunDemo }: { onRunDemo: Run }) {
 
 export default function Showcase({ onRunDemo, live }: Props) {
   const wide = useMediaQuery('(min-width: 960px) and (min-height: 620px)');
-  return wide && live ? <Pinned onRunDemo={onRunDemo} /> : <Stacked onRunDemo={onRunDemo} />;
+  return wide && live ? (
+    <Pinned onRunDemo={onRunDemo} />
+  ) : (
+    <Stacked onRunDemo={onRunDemo} moving={live} />
+  );
 }

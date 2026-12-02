@@ -188,6 +188,61 @@
   content: '\2318';
 }
 
+/* Sound switch: four bars that move while it is on. */
+.site-nav__sound {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--paper-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  transition: color var(--dur) ease;
+}
+.site-nav__sound:hover,
+.site-nav__sound[data-on='true'] {
+  color: var(--text-strong);
+}
+.site-nav__bars {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 12px;
+}
+.site-nav__bars i {
+  width: 2px;
+  height: 100%;
+  background: currentColor;
+  transform: scaleY(0.25);
+  transform-origin: center;
+  transition: transform 0.3s var(--ease-out);
+}
+.site-nav__sound[data-on='true'] .site-nav__bars i {
+  background: var(--lime);
+  animation: sound-bar 0.9s ease-in-out infinite alternate;
+}
+.site-nav__sound[data-on='true'] .site-nav__bars i:nth-child(2) {
+  animation-delay: -0.35s;
+}
+.site-nav__sound[data-on='true'] .site-nav__bars i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+.site-nav__sound[data-on='true'] .site-nav__bars i:nth-child(4) {
+  animation-delay: -0.15s;
+}
+@keyframes sound-bar {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
 /* Pointer follower. */
 .cursor {
   position: fixed;
@@ -229,6 +284,16 @@
 ::view-transition-new(root) {
   animation: route-in 0.42s var(--ease-out) both;
 }
+/* A project's title travels between its row and its page heading. */
+::view-transition-group(project-title) {
+  animation-duration: 0.5s;
+  animation-timing-function: var(--ease-out);
+}
+::view-transition-old(project-title),
+::view-transition-new(project-title) {
+  width: auto;
+  height: 100%;
+}
 @keyframes route-out {
   to {
     opacity: 0;
@@ -242,15 +307,61 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .site-nav__sound[data-on='true'] .site-nav__bars i {
+    animation: none;
+    transform: scaleY(0.8);
+  }
   ::view-transition-old(root),
-  ::view-transition-new(root) {
+  ::view-transition-new(root),
+  ::view-transition-group(project-title),
+  ::view-transition-old(project-title),
+  ::view-transition-new(project-title) {
     animation: none;
   }
 }
 
 @media (max-width: 720px) {
+  .brand {
+    white-space: nowrap;
+  }
+  .site-nav {
+    gap: 16px;
+  }
+  /* No keyboard here: the search button is a word, not a shortcut hint. */
   .site-nav__search {
-    padding: 7px 8px;
-    border-color: transparent;
+    padding: 8px 0;
+    border: 0;
+  }
+  .site-nav__search:hover {
+    background: none;
+  }
+  .site-nav__search .site-nav__label {
+    display: inline;
+  }
+  .site-nav__search kbd {
+    display: none;
+  }
+  /* The bars are the whole button here, so they get a finger-sized target. */
+  .site-nav__sound {
+    min-width: 32px;
+    justify-content: center;
+  }
+  .site-nav__bars {
+    height: 14px;
+  }
+  .site-nav__bars i {
+    transform: scaleY(0.45);
+  }
+}
+/* The wordmark already links home, so the narrowest header drops the Home link. */
+@media (max-width: 560px) {
+  .site-nav__home {
+    display: none;
+  }
+}
+/* On the smallest phones the mark stands for the name. */
+@media (max-width: 380px) {
+  .brand__name {
+    display: none;
   }
 }

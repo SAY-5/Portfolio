@@ -61,6 +61,7 @@ const GRAPHITE = new THREE.Color('#1e221e');
 const GRAPHITE_LIT = new THREE.Color('#3a4a1e');
 const CAP_DARK = new THREE.Color('#343a31');
 const CAP_HOVER = new THREE.Color('#f4f7e8');
+const WIRE = new THREE.Color('#77805f');
 const CAP_H = 0.026;
 
 type SceneData = {
@@ -76,7 +77,26 @@ type SceneData = {
   // 0 to 1 as the blocks rise from the floor on entry, and each block's delay.
   intro: number;
   introDelay: Float32Array;
+  // How strongly the blocks answer the pointer right now (0 when it is away).
+  field: number;
+  // Top centre and up axis of every block this frame, for the pulses.
+  tops: Float32Array;
+  ups: Float32Array;
+  pulses: Pulse[];
 };
+
+// A spark that hops from one selected project's block to another.
+type Pulse = { from: number; to: number; t: number; seconds: number; hops: number };
+
+const LIT = CELLS.flatMap((c, i) => (c.lit ? [i] : []));
+const PULSE_COUNT = LIT.length > 1 ? 16 : 0;
+// Reach of the pointer's pull on the blocks, in world units.
+const FIELD_RADIUS = 1.35;
+
+function nextStop(k: number, hops: number, not: number): number {
+  const pick = LIT[Math.floor(hash01(k * 31 + hops, 5) * LIT.length) % LIT.length];
+  return pick === not ? LIT[(LIT.indexOf(pick) + 1) % LIT.length] : pick;
+}
 
 function buildData(): SceneData {
   const grid = { cols: COLS, rows: ROWS, cell: CELL, gap: GAP };
@@ -106,6 +126,19 @@ function buildData(): SceneData {
       const dz = (c.row - (ROWS - 1) / 2) / Math.max(1, ROWS);
       return Math.min(1, Math.hypot(dx, dz) * 1.5);
     }),
+    field: 0,
+    tops: new Float32Array(n * 3),
+    ups: new Float32Array(n * 3),
+    pulses: Array.from({ length: PULSE_COUNT }, (_, k) => {
+      const from = LIT[k % LIT.length];
+      return {
+        from,
+        to: nextStop(k, 0, from),
+        t: hash01(k, 3),
+        seconds: 1.2 + hash01(k, 9) * 1.6,
+        hops: 0,
+      };
+    }),
   };
 }
 
@@ -114,26 +147,41 @@ function overOpenStage(target: EventTarget | null): boolean {
   return target instanceof HTMLElement && target.dataset.sceneOpen !== undefined;
 }
 
+// x, y: where the pointer is, -1 to 1, recentred when it leaves the window (the
+// camera leans on these). fx, fy: its last real position, which the blocks
+// answer to while `inside` is true.
+type Pointer = { x: number; y: number; fx: number; fy: number; inside: boolean };
+
 type BlocksProps = Pick<Props, 'onHover' | 'onSelect' | 'onReady'> & {
-  pointer: RefObject<{ x: number; y: number }>;
+  pointer: RefObject<Pointer>;
   // True when the bloom pass is on: additive layers then blend in linear light
   // and need far less opacity to read the same.
   glow: boolean;
+  // False on touch screens, where there is no resting pointer to answer.
+  field: boolean;
 };
 
-function Blocks({ onHover, onSelect, onReady, pointer, glow }: BlocksProps) {
+function Blocks({ onHover, onSelect, onReady, pointer, glow, field }: BlocksProps) {
   const group = useRef<THREE.Group>(null);
   const body = useRef<THREE.InstancedMesh>(null);
   const caps = useRef<THREE.InstancedMesh>(null);
   const beam = useRef<THREE.Mesh>(null);
+  const sparks = useRef<THREE.InstancedMesh>(null);
   const grid = useRef<THREE.GridHelper>(null);
   const data = useRef<SceneData | null>(null);
   const hovered = useRef(-1);
   const hoverScroll = useRef(0);
   const announced = useRef(false);
-  const scratch = useRef<{ dummy: THREE.Object3D; color: THREE.Color; v: THREE.Vector3 } | null>(
-    null,
-  );
+  const scratch = useRef<{
+    dummy: THREE.Object3D;
+    color: THREE.Color;
+    v: THREE.Vector3;
+    w: THREE.Vector3;
+    ndc: THREE.Vector2;
+    caster: THREE.Raycaster;
+    ray: THREE.Ray;
+    inverse: THREE.Matrix4;
+  } | null>(null);
 
   useEffect(() => {
     return () => {
@@ -153,6 +201,11 @@ function Blocks({ onHover, onSelect, onReady, pointer, glow }: BlocksProps) {
         dummy: new THREE.Object3D(),
         color: new THREE.Color(),
         v: new THREE.Vector3(),
+        w: new THREE.Vector3(),
+        ndc: new THREE.Vector2(),
+        caster: new THREE.Raycaster(),
+        ray: new THREE.Ray(),
+        inverse: new THREE.Matrix4(),
       });
     const { camera, size } = state;
     // A block hovered before the page moved is no longer under the pointer.
@@ -190,6 +243,25 @@ function Blocks({ onHover, onSelect, onReady, pointer, glow }: BlocksProps) {
     if (sceneStore.entered && d.intro < 1) d.intro = Math.min(1, d.intro + step / 1.9);
     const intro = d.intro;
 
+    // The pointer pulls nearby blocks up and warms their caps. The ray uses
+    // last frame's camera, which is where the picture on screen came from.
+    const wanted = field && pointer.current.inside ? 1 : 0;
+    d.field += (wanted - d.field) * (1 - Math.exp(-step * 5));
+    const pull = d.field > 0.01 ? d.field : 0;
+    if (pull) {
+      s.ndc.set(pointer.current.fx, -pointer.current.fy);
+      s.caster.setFromCamera(s.ndc, camera);
+      s.ray.copy(s.caster.ray).applyMatrix4(s.inverse.copy(g.matrixWorld).invert());
+    }
+
+    // Wire view: the same blocks as outlines, so the scene reads as a drawing.
+    const wire = sceneStore.wire;
+    const skin = b.material as THREE.MeshStandardMaterial;
+    if (skin.wireframe !== wire) {
+      skin.wireframe = wire;
+      skin.needsUpdate = true;
+    }
+
     const towersW = weight('towers');
     const rowsW = weight('rows');
     const active = sceneStore.activeName ? (NAME_INDEX.get(sceneStore.activeName) ?? -1) : -1;
@@ -219,12 +291,29 @@ function Blocks({ onHover, onSelect, onReady, pointer, glow }: BlocksProps) {
         const local = Math.min(1, Math.max(0, (intro - d.introDelay[i] * 0.55) / 0.45));
         rise = 1 - Math.pow(1 - local, 3);
       }
-      const sy = Math.max(0.012, (cur[o + 4] + e * (isActive ? 2.4 * towersW + 0.3 : 0.3)) * rise);
-      const lit = Math.max(cur[o + 8], e) * rise;
       const sinX = Math.sin(rx);
       const ux = sinX * Math.sin(ry);
       const uy = Math.cos(rx);
       const uz = sinX * Math.cos(ry);
+      const tall0 = cur[o + 4];
+      let near = 0;
+      if (pull) {
+        s.v.set(cur[o] + ux * tall0, cur[o + 1] + uy * tall0, cur[o + 2] + uz * tall0);
+        near = pull * Math.exp(-s.ray.distanceSqToPoint(s.v) / (2 * FIELD_RADIUS * FIELD_RADIUS));
+      }
+      // A slow swell runs across the blocks so the scene never sits dead still.
+      const swell = 0.04 * Math.sin(time * 0.9 + cur[o] * 0.6 + cur[o + 2] * 0.45);
+      const sy = Math.max(
+        0.012,
+        (tall0 + swell + near * 0.55 + e * (isActive ? 2.4 * towersW + 0.3 : 0.3)) * rise,
+      );
+      const lit = Math.max(cur[o + 8], e, near * 0.5) * rise;
+      d.tops[i * 3] = cur[o] + ux * sy;
+      d.tops[i * 3 + 1] = cur[o + 1] + uy * sy;
+      d.tops[i * 3 + 2] = cur[o + 2] + uz * sy;
+      d.ups[i * 3] = ux;
+      d.ups[i * 3 + 1] = uy;
+      d.ups[i * 3 + 2] = uz;
 
       s.dummy.rotation.set(rx, ry, 0, 'YXZ');
       s.dummy.position.set(
@@ -237,17 +326,19 @@ function Blocks({ onHover, onSelect, onReady, pointer, glow }: BlocksProps) {
       b.setMatrixAt(i, s.dummy.matrix);
       const top = sy + CAP_H / 2;
       s.dummy.position.set(cur[o] + ux * top, cur[o + 1] + uy * top, cur[o + 2] + uz * top);
-      s.dummy.scale.set(sx, CAP_H, sz);
+      // In wire view an unlit cap would hide the outline under it.
+      const plate = wire ? Math.min(1, lit * 3) : 1;
+      s.dummy.scale.set(sx * plate, CAP_H, sz * plate);
       s.dummy.updateMatrix();
       c.setMatrixAt(i, s.dummy.matrix);
 
-      b.setColorAt(
-        i,
+      if (wire) s.color.copy(WIRE).lerp(LIME, Math.max(lit, e));
+      else
         s.color
           .copy(GRAPHITE)
           .lerp(GRAPHITE_LIT, lit)
-          .lerp(LIME_SOFT, e * 0.4),
-      );
+          .lerp(LIME_SOFT, e * 0.4);
+      b.setColorAt(i, s.color);
       s.color.copy(CAP_DARK).lerp(LIME, lit);
       if (i === hovered.current) s.color.lerp(CAP_HOVER, e * 0.85);
       c.setColorAt(i, s.color);
@@ -262,6 +353,53 @@ function Blocks({ onHover, onSelect, onReady, pointer, glow }: BlocksProps) {
     c.instanceMatrix.needsUpdate = true;
     if (b.instanceColor) b.instanceColor.needsUpdate = true;
     if (c.instanceColor) c.instanceColor.needsUpdate = true;
+
+    // Sparks hop between the selected projects' blocks, as streaks along an arc.
+    const sp = sparks.current;
+    if (sp) {
+      const show = intro * (1 - rowsW) * (1 - 0.7 * weight('mark'));
+      const at = (out: THREE.Vector3, pulse: Pulse, u: number) => {
+        const a = pulse.from * 3;
+        const z = pulse.to * 3;
+        const k = easeInOut(Math.min(1, Math.max(0, u)));
+        const span = Math.hypot(
+          d.tops[z] - d.tops[a],
+          d.tops[z + 1] - d.tops[a + 1],
+          d.tops[z + 2] - d.tops[a + 2],
+        );
+        const arc = Math.sin(Math.PI * k) * (0.45 + span * 0.1);
+        out.set(
+          d.tops[a] + (d.tops[z] - d.tops[a]) * k + ((d.ups[a] + d.ups[z]) / 2) * arc,
+          d.tops[a + 1] +
+            (d.tops[z + 1] - d.tops[a + 1]) * k +
+            ((d.ups[a + 1] + d.ups[z + 1]) / 2) * arc,
+          d.tops[a + 2] +
+            (d.tops[z + 2] - d.tops[a + 2]) * k +
+            ((d.ups[a + 2] + d.ups[z + 2]) / 2) * arc,
+        );
+      };
+      d.pulses.forEach((pulse, k) => {
+        pulse.t += step / pulse.seconds;
+        if (pulse.t >= 1) {
+          pulse.hops += 1;
+          pulse.from = pulse.to;
+          pulse.to = nextStop(k, pulse.hops, pulse.from);
+          pulse.seconds = 1.2 + hash01(k + pulse.hops, 9) * 1.6;
+          pulse.t = 0;
+        }
+        at(s.v, pulse, pulse.t);
+        at(s.w, pulse, pulse.t + 0.04);
+        const fade = Math.sin(Math.PI * pulse.t) * show;
+        s.dummy.position.copy(s.v);
+        s.dummy.rotation.set(0, 0, 0);
+        s.dummy.lookAt(s.w);
+        s.dummy.scale.set(0.07 * fade, 0.07 * fade, 0.08 + 0.42 * fade);
+        s.dummy.updateMatrix();
+        sp.setMatrixAt(k, s.dummy.matrix);
+      });
+      sp.visible = PULSE_COUNT > 0 && show > 0.01;
+      sp.instanceMatrix.needsUpdate = true;
+    }
 
     // The floor grid would show through the standing panel, so it fades out.
     if (grid.current) (grid.current.material as THREE.Material).opacity = 1 - weight('mark');
@@ -395,6 +533,15 @@ function Blocks({ onHover, onSelect, onReady, pointer, glow }: BlocksProps) {
           <boxGeometry args={[1, 1, 1]} />
           <meshBasicMaterial toneMapped={false} />
         </instancedMesh>
+        <instancedMesh
+          ref={sparks}
+          args={[undefined, undefined, Math.max(1, PULSE_COUNT)]}
+          frustumCulled={false}
+          raycast={() => null}
+        >
+          <boxGeometry args={[1, 1, 1]} />
+          <meshBasicMaterial color="#e6ff7a" toneMapped={false} />
+        </instancedMesh>
         <mesh ref={beam} visible={false} raycast={() => null}>
           <boxGeometry args={[0.5, 18, 0.5]} />
           <meshBasicMaterial
@@ -458,6 +605,23 @@ function Dust() {
     }
     return out;
   }, []);
+  // A soft round dot, so a mote close to the camera is not a hard square.
+  const dot = useMemo(() => {
+    const el = document.createElement('canvas');
+    el.width = 32;
+    el.height = 32;
+    const ctx = el.getContext('2d');
+    if (ctx) {
+      const grad = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+      grad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+      grad.addColorStop(0.5, 'rgba(255, 255, 255, 0.55)');
+      grad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 32, 32);
+    }
+    return new THREE.CanvasTexture(el);
+  }, []);
+  useEffect(() => () => dot.dispose(), [dot]);
   useFrame((state) => {
     if (points.current) points.current.rotation.y = state.clock.elapsedTime * 0.012;
   });
@@ -468,10 +632,11 @@ function Dust() {
       </bufferGeometry>
       <pointsMaterial
         color="#dfe8c0"
-        size={0.07}
+        map={dot}
+        size={0.11}
         sizeAttenuation
         transparent
-        opacity={0.42}
+        opacity={0.5}
         depthWrite={false}
       />
     </points>
@@ -560,7 +725,13 @@ function Lights() {
 }
 
 function SceneCanvas({ eventSource, onHover, onSelect, onReady, onFail }: Props) {
-  const pointer = useRef({ x: 0, y: 0 });
+  const pointer = useRef<Pointer>({ x: 0, y: 0, fx: 0, fy: 0, inside: false });
+  const fine = useMemo(
+    () =>
+      typeof window !== 'undefined' &&
+      window.matchMedia('(hover: hover) and (pointer: fine)').matches,
+    [],
+  );
   // 2: full resolution with bloom. 1: capped resolution, no bloom. 0: 1x, no bloom.
   const [tier, setTier] = useState(() =>
     typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches ? 1 : 2,
@@ -572,12 +743,16 @@ function SceneCanvas({ eventSource, onHover, onSelect, onReady, onFail }: Props)
 
   useEffect(() => {
     const onMove = (e: PointerEvent) => {
-      pointer.current.x = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
-      pointer.current.y = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      const p = pointer.current;
+      p.x = p.fx = (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+      p.y = p.fy = (e.clientY / Math.max(1, window.innerHeight)) * 2 - 1;
+      p.inside = true;
     };
     const onLeave = () => {
-      pointer.current.x = 0;
-      pointer.current.y = 0;
+      const p = pointer.current;
+      p.x = 0;
+      p.y = 0;
+      p.inside = false;
     };
     window.addEventListener('pointermove', onMove, { passive: true });
     document.documentElement.addEventListener('pointerleave', onLeave);
@@ -609,6 +784,7 @@ function SceneCanvas({ eventSource, onHover, onSelect, onReady, onFail }: Props)
           onReady={onReady}
           pointer={pointer}
           glow={glow}
+          field={fine}
         />
         {glow && <Glow />}
         {tier > 0 && <Governor onSlow={stepDown} />}

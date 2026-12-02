@@ -4,6 +4,7 @@ import { flagshipProjects, projects } from '../data/projects';
 import { site } from '../data/site';
 import { searchPalette } from '../lib/paletteSearch';
 import { lockScroll } from '../lib/smoothScroll';
+import { play } from '../lib/sound';
 import { useBackdropClose } from '../hooks/useBackdropClose';
 import '../styles/palette.css';
 
@@ -102,6 +103,7 @@ export default function CommandPalette({ open, onClose }: Props) {
 
   const run = (entry: Entry | undefined) => {
     if (!entry) return;
+    play('open');
     close();
     if (entry.kind === 'link')
       window.open(entry.href, entry.href.startsWith('mailto:') ? '_self' : '_blank', 'noopener');

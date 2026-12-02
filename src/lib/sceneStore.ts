@@ -16,6 +16,8 @@ export type SceneStore = {
   rowCounts: Array<HTMLElement | null>;
   // True once the page has revealed itself; the blocks rise from the floor then.
   entered: boolean;
+  // Draw the blocks as wireframes, with only the lit caps solid.
+  wire: boolean;
 };
 
 export const sceneStore: SceneStore = {
@@ -26,6 +28,7 @@ export const sceneStore: SceneStore = {
   rowLabels: [],
   rowCounts: [],
   entered: false,
+  wire: false,
 };
 
 export function setHoverRow(row: number): void {
@@ -34,4 +37,8 @@ export function setHoverRow(row: number): void {
 
 export function setEntered(entered: boolean): void {
   sceneStore.entered = entered;
+}
+
+export function setWire(wire: boolean): void {
+  sceneStore.wire = wire;
 }

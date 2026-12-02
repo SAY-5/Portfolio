@@ -9,8 +9,9 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "test:search": "node --test tests/project-search.test.mjs",
-    "test:unit": "node --test tests/formations.test.mjs tests/scroll-timeline.test.mjs tests/palette-search.test.mjs tests/site-numbers.test.mjs",
-    "test:browser": "node --test tests/portfolio-search.browser.mjs tests/home.browser.mjs"
+    "test:unit": "node --test tests/formations.test.mjs tests/scroll-timeline.test.mjs tests/palette-search.test.mjs tests/site-numbers.test.mjs tests/sound.test.mjs",
+    "test:browser": "node --test tests/portfolio-search.browser.mjs tests/home.browser.mjs",
+    "test:live": "node --test tests/home-live.browser.mjs"
   },
   "dependencies": {
     "@react-three/fiber": "^9.7.0",

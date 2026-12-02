@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useMediaQuery } from '../../hooks/useMediaQuery';
 import { sceneStore, setHoverRow } from '../../lib/sceneStore';
@@ -8,6 +8,7 @@ import { categoryBuckets, totalProjects } from '../../data/stats';
 const maxCount = Math.max(...categoryBuckets.map((b) => b.count));
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const href = (label: string) => `/work?c=${encodeURIComponent(label)}`;
+const delay = (n: number) => ({ '--rd': n }) as CSSProperties;
 
 // With the scene running on a wide screen, the blocks themselves line up as
 // one row per category and these labels pin to the rows. Otherwise the same
@@ -51,10 +52,10 @@ export default function Catalog({ live }: { live: boolean }) {
     >
       <div className="catalog__stage" ref={stage} data-scene-open="">
         <div className="wrap catalog__head">
-          <h2 id="catalog-title" className="catalog__title">
+          <h2 id="catalog-title" className="catalog__title" data-reveal="">
             By category
           </h2>
-          <p className="catalog__sub">
+          <p className="catalog__sub" data-reveal="" style={delay(1)}>
             The same {totalProjects} blocks, regrouped: one row per category, one block per project.
             Each row opens that group in the index.
           </p>
@@ -84,7 +85,7 @@ export default function Catalog({ live }: { live: boolean }) {
           </ul>
         ) : (
           <div className="wrap">
-            <ul className="spread__rows surface" data-solid="">
+            <ul className="spread__rows surface" data-solid="" data-reveal="" style={delay(2)}>
               {categoryBuckets.map((b) => (
                 <li key={b.label}>
                   <Link to={href(b.label)} className="spread__row" viewTransition>

@@ -11,6 +11,7 @@ import Closing from '../components/home/Closing';
 import DemoTheater from '../components/home/DemoTheater';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useReveal } from '../hooks/useReveal';
 import { useSceneStops } from '../hooks/useSceneStops';
 import { useScrollFrame } from '../hooks/useScrollFrame';
 import { useSmoothScroll } from '../hooks/useSmoothScroll';
@@ -18,6 +19,7 @@ import { projects } from '../data/projects';
 import { totalProjects } from '../data/stats';
 import type { ClusterCell } from '../lib/cluster';
 import { setEntered as setSceneEntered } from '../lib/sceneStore';
+import { play } from '../lib/sound';
 import '../styles/home.css';
 
 const SceneCanvas = lazy(() => import('../components/scene/SceneCanvas'));
@@ -73,6 +75,7 @@ export default function Home() {
 
   useSmoothScroll(!reduce);
   useSceneStops(root);
+  useReveal(root);
   useScrollFrame((y, vh) => {
     const span = document.documentElement.scrollHeight - vh;
     if (progress.current) {
@@ -108,9 +111,13 @@ export default function Home() {
 
   const onHover = useCallback((cell: ClusterCell | null, x: number, y: number) => {
     setHover(cell ? { cell, x, y } : null);
+    if (cell) play('tick');
   }, []);
   const onSelect = useCallback(
-    (name: string) => navigate(`/p/${name}`, { viewTransition: true }),
+    (name: string) => {
+      play('open');
+      navigate(`/p/${name}`, { viewTransition: true });
+    },
     [navigate],
   );
   const onReady = useCallback(() => setReady(true), []);
