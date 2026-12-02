@@ -32,6 +32,7 @@ npm run lint     # run eslint
 npm run test:search # pure search and demo-link behavior
 npm run test:unit    # scene formations, scroll mapping, palette ranking
 npm run test:browser # production-build browser checks (index and home); run build first
+npm run test:live    # the WebGL scene under software rendering; skips without WebGL 2
 ```
 
 Browser checks use the existing Google Chrome binary at
@@ -61,8 +62,10 @@ state remain in the URL for sharing and reloading.
   projects, one row per category, a ring behind the open source figures, and
   the `SAY-5` mark at the end. `src/lib/formations.ts` holds the poses and
   `src/lib/scrollTimeline.ts` maps scroll position to a pair of formations.
-  With reduced motion on, or without WebGL, the page is a plain document with
-  a static poster and no pinned sections.
+  The blocks lean toward the pointer, sparks hop between the selected
+  projects, and a Solid / Wire switch in the hero redraws the scene as
+  outlines. With reduced motion on, or without WebGL, the page is a plain
+  document with a static poster and no pinned sections.
 - `/work` index: the full project catalog with category and language filters, search,
   and sort. Filters live in the URL, so a filtered view can be shared.
 - `/p/:name` detail: summary, highlights, stack, links, and the demo when one
@@ -74,11 +77,19 @@ state remain in the URL for sharing and reloading.
 repository name, language, category and stack, and jumps to the index or the
 profile links.
 
+## Sound
+
+Interface sounds are off on every visit until the header's Sound switch turns
+them on. They are synthesised with Web Audio in `src/lib/sound.ts`; there are
+no audio files.
+
 ## Home page images and figures
 
-The selected-work frames on the home page are captures of the running demos.
+The selected-work frames on the home page are captures of the running demos:
+a still, and a short loop that plays while the project is on screen.
 Regenerate them with `node scripts/capture-showcase.mjs <origin>` against a
-running dev or preview server (it needs Chrome, and `cwebp` to write WebP).
+running dev or preview server (it needs Chrome, plus `cwebp` and `img2webp`
+from libwebp).
 
 The open source figures are read at runtime from the daily build of the
 GitHub profile repository (`SAY-5/SAY-5`, `assets/numbers.json`), with the
