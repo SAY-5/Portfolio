@@ -22,7 +22,7 @@ export default function ProjectRow({
   const style = { '--i': Math.min(animIndex, 14) } as CSSProperties;
   return (
     <li className={`row row--${variant}${liveDemo ? " row--live" : ""}`} style={style}>
-      <Link to={`/p/${project.name}`} className="row__link">
+      <Link viewTransition to={`/p/${project.name}`} className="row__link">
         <span className="row__idx mono num" aria-hidden="true">
           {pad(number)}
         </span>

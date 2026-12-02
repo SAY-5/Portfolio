@@ -145,3 +145,112 @@
     display: none;
   }
 }
+
+/* Search button in the header: opens the command palette. */
+.site-nav__search {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 8px 7px 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: none;
+  color: var(--paper-dim);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+  transition:
+    color var(--dur) ease,
+    border-color var(--dur) ease,
+    background var(--dur) ease;
+}
+.site-nav__search:hover {
+  color: var(--text-strong);
+  border-color: var(--lime-line);
+  background: var(--lime-glow);
+}
+.site-nav__search kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  padding: 3px 6px;
+  border-radius: 999px;
+  background: var(--ink-600);
+  color: var(--paper);
+  font: 500 10px/1 var(--mono);
+  letter-spacing: 0;
+}
+.site-nav__mod::before {
+  content: 'Ctrl ';
+}
+.is-mac .site-nav__mod::before {
+  content: '\2318';
+}
+
+/* Pointer follower. */
+.cursor {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 95;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s ease;
+}
+.cursor[data-on='true'] {
+  opacity: 1;
+}
+.cursor span {
+  position: absolute;
+  left: -14px;
+  top: -14px;
+  width: 28px;
+  height: 28px;
+  border: 1px solid rgba(238, 241, 228, 0.34);
+  border-radius: 50%;
+  transition:
+    transform 0.32s var(--ease-out),
+    border-color 0.2s ease,
+    background 0.2s ease;
+}
+.cursor[data-hot='true'] span {
+  transform: scale(1.75);
+  border-color: var(--lime-line);
+  background: rgba(205, 245, 58, 0.07);
+}
+
+/* Route changes cross-fade through the View Transitions API where it exists. */
+::view-transition-old(root) {
+  animation: route-out 0.22s ease both;
+}
+::view-transition-new(root) {
+  animation: route-in 0.42s var(--ease-out) both;
+}
+@keyframes route-out {
+  to {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+@keyframes route-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+@media (max-width: 720px) {
+  .site-nav__search {
+    padding: 7px 8px;
+    border-color: transparent;
+  }
+}
