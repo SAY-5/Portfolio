@@ -17,6 +17,7 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run test:search
+      - run: npm run test:unit
       - run: npm run lint
       - run: npx tsc -b
       - run: npm run build
@@ -24,3 +25,7 @@ jobs:
         env:
           CHROME_PATH: /usr/bin/google-chrome
         run: npm run test:browser
+      - name: Live scene checks
+        env:
+          CHROME_PATH: /usr/bin/google-chrome
+        run: npm run test:live

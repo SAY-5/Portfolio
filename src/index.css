@@ -128,6 +128,8 @@ html {
 html {
   scroll-behavior: smooth;
   scroll-padding-top: calc(var(--nav-h) + 16px);
+  /* Keeps the layout still when a dialog locks scrolling. */
+  scrollbar-gutter: stable;
 }
 
 body {
@@ -169,6 +171,7 @@ body::after {
   *::before,
   *::after {
     animation-duration: 0.001ms !important;
+    animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
@@ -362,4 +365,20 @@ button {
   border: 0;
   border-top: 1px solid var(--line-soft);
   margin: 0;
+}
+
+/* Smooth scrolling on the home page. The library adds these classes itself. */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+html.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+html.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+html.lenis.lenis-stopped,
+html.scroll-locked {
+  overflow: hidden;
 }

@@ -13,10 +13,10 @@ export default function NotFound() {
       </h1>
       <p className="notfound__sub">Everything else is in the index.</p>
       <div className="notfound__links">
-        <Link className="btn btn--solid" to="/work">
+        <Link viewTransition className="btn btn--solid" to="/work">
           Open the index <Arrow className="btn__arrow" />
         </Link>
-        <Link className="tlink" to="/">
+        <Link viewTransition className="tlink" to="/">
           Home
         </Link>
       </div>

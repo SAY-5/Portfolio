@@ -19,7 +19,7 @@ export default function SiteFooter() {
           <a href="https://github.com/SAY-5" target="_blank" rel="noreferrer">
             <GitHubIcon size={13} /> github.com/SAY-5
           </a>
-          <Link to="/work">Index</Link>
+          <Link viewTransition to="/work">Index</Link>
           <span className="site-footer__meta">
             &copy; {year} Sai Asish Y
           </span>

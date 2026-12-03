@@ -1,5 +1,5 @@
-import { Link } from 'react-router-dom';
-import type { CSSProperties } from 'react';
+import { Link, useViewTransitionState } from 'react-router-dom';
+import { useState, type CSSProperties } from 'react';
 import type { Project } from '../data/projects';
 import '../styles/row.css';
 
@@ -19,15 +19,20 @@ export default function ProjectRow({
   variant = 'index',
 }: Props) {
   const liveDemo = project.sourceVisibility === 'private' && project.demoUrl;
+  const to = `/p/${project.name}`;
+  // When this row is clicked, its title travels to the page heading. Coming
+  // back it does not: the row may be far down the list, off screen.
+  const [opened, setOpened] = useState(false);
+  const travelling = useViewTransitionState(to) && opened;
   const style = { '--i': Math.min(animIndex, 14) } as CSSProperties;
   return (
     <li className={`row row--${variant}${liveDemo ? " row--live" : ""}`} style={style}>
-      <Link to={`/p/${project.name}`} className="row__link">
+      <Link viewTransition to={to} className="row__link" onClick={() => setOpened(true)}>
         <span className="row__idx mono num" aria-hidden="true">
           {pad(number)}
         </span>
         <span className="row__main">
-          <span className="row__title">
+          <span className="row__title" style={travelling ? { viewTransitionName: 'project-title' } : undefined}>
             {project.title}
             {project.isFlagship && variant === 'index' && (
               <span className="row__flag" title="Selected work" aria-label="Selected work" />

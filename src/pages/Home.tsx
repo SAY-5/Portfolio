@@ -1,226 +1,186 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { motion, useReducedMotion } from "framer-motion";
-import ProjectRow from "../components/ProjectRow";
-import ClusterPoster from "../components/ClusterPoster";
-import GitHubIcon from "../components/GitHubIcon";
-import Arrow from "../components/Arrow";
-import { useDocumentTitle } from "../hooks/useDocumentTitle";
-import { flagshipProjects, projects } from "../data/projects";
-import { totalProjects, categoryBuckets } from "../data/stats";
-import type { ClusterCell } from "../lib/cluster";
-import "../styles/home.css";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { useReducedMotion } from 'framer-motion';
+import Boot from '../components/home/Boot';
+import Hero from '../components/home/Hero';
+import Statement from '../components/home/Statement';
+import Showcase from '../components/home/Showcase';
+import Catalog from '../components/home/Catalog';
+import OpenSource from '../components/home/OpenSource';
+import Closing from '../components/home/Closing';
+import DemoTheater from '../components/home/DemoTheater';
+import ErrorBoundary from '../components/ErrorBoundary';
+import { useDocumentTitle } from '../hooks/useDocumentTitle';
+import { useReveal } from '../hooks/useReveal';
+import { useSceneStops } from '../hooks/useSceneStops';
+import { useScrollFrame } from '../hooks/useScrollFrame';
+import { useSmoothScroll } from '../hooks/useSmoothScroll';
+import { projects } from '../data/projects';
+import { totalProjects } from '../data/stats';
+import type { ClusterCell } from '../lib/cluster';
+import { setEntered as setSceneEntered } from '../lib/sceneStore';
+import { play } from '../lib/sound';
+import '../styles/home.css';
 
-const ClusterObject = lazy(() => import("../components/ClusterObject"));
+const SceneCanvas = lazy(() => import('../components/scene/SceneCanvas'));
 
-const ease = [0.22, 1, 0.36, 1] as const;
 const indexOf = new Map(projects.map((p, i) => [p.name, i + 1]));
-const maxCount = Math.max(...categoryBuckets.map((b) => b.count));
+const BOOT_KEY = 'say5:booted';
+// If the scene has not drawn by then, the page settles as a plain document.
+const SCENE_WAIT_MS = 15000;
 
-type Hover = { cell: ClusterCell; x: number; y: number } | null;
+// The renderer needs WebGL 2. The probe context is released straight away.
+function hasWebGL2(): boolean {
+  try {
+    const gl = document.createElement('canvas').getContext('webgl2');
+    if (!gl) return false;
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+    return true;
+  } catch {
+    return false;
+  }
+}
 
-function useScrollProgress(limitPx: number) {
-  const [p, setP] = useState(0);
-  useEffect(() => {
-    let raf = 0;
-    const read = () => {
-      raf = 0;
-      const next = Math.min(1, Math.max(0, window.scrollY / limitPx));
-      setP((prev) => (Math.abs(prev - next) > 0.02 ? next : prev));
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(read);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-    };
-  }, [limitPx]);
-  return p;
+function bootSeen(): boolean {
+  try {
+    return window.sessionStorage.getItem(BOOT_KEY) === '1';
+  } catch {
+    return true;
+  }
+}
+
+function markBootSeen(): void {
+  try {
+    window.sessionStorage.setItem(BOOT_KEY, '1');
+  } catch {
+    // Private mode: the overlay simply shows again next visit.
+  }
 }
 
 export default function Home() {
   useDocumentTitle();
-  const reduce = useReducedMotion();
+  const reduce = Boolean(useReducedMotion());
   const navigate = useNavigate();
-  const [hover, setHover] = useState<Hover>(null);
-  const scroll = useScrollProgress(900);
+  const root = useRef<HTMLDivElement>(null);
+  const progress = useRef<HTMLSpanElement>(null);
+  const tip = useRef<HTMLDivElement>(null);
+  const [webgl] = useState(hasWebGL2);
+  const [failed, setFailed] = useState(false);
+  const [ready, setReady] = useState(false);
+  const live = webgl && !reduce && !failed;
+  const [booting] = useState(() => live && !bootSeen());
+  const [entered, setEntered] = useState(!booting);
+  const [hover, setHover] = useState<{ cell: ClusterCell; x: number; y: number } | null>(null);
+  const [theater, setTheater] = useState<string | null>(null);
 
-  const onHover = useCallback(
-    (cell: ClusterCell | null, x: number, y: number) => {
-      setHover(cell ? { cell, x, y } : null);
-    },
-    [],
-  );
+  useSmoothScroll(!reduce);
+  useSceneStops(root);
+  useReveal(root);
+  useScrollFrame((y, vh) => {
+    const span = document.documentElement.scrollHeight - vh;
+    if (progress.current) {
+      progress.current.style.transform = `scaleX(${span > 0 ? Math.min(1, y / span).toFixed(4) : 0})`;
+    }
+  });
+  useEffect(() => {
+    setSceneEntered(entered);
+    return () => setSceneEntered(false);
+  }, [entered]);
+
+  // A scene that never draws (blocked context, stalled download) must not
+  // leave the page waiting on it.
+  useEffect(() => {
+    if (!live || ready) return;
+    const id = window.setTimeout(() => setFailed(true), SCENE_WAIT_MS);
+    return () => window.clearTimeout(id);
+  }, [live, ready]);
+
+  // The tooltip follows the pointer by writing its position directly, so
+  // moving across a block does not re-render the page.
+  const hovering = hover !== null;
+  useEffect(() => {
+    if (!hovering) return;
+    const onMove = (e: PointerEvent) => {
+      if (!tip.current) return;
+      tip.current.style.left = `${e.clientX}px`;
+      tip.current.style.top = `${e.clientY}px`;
+    };
+    window.addEventListener('pointermove', onMove, { passive: true });
+    return () => window.removeEventListener('pointermove', onMove);
+  }, [hovering]);
+
+  const onHover = useCallback((cell: ClusterCell | null, x: number, y: number) => {
+    setHover(cell ? { cell, x, y } : null);
+    if (cell) play('tick');
+  }, []);
   const onSelect = useCallback(
-    (name: string) => navigate(`/p/${name}`),
+    (name: string) => {
+      play('open');
+      navigate(`/p/${name}`, { viewTransition: true });
+    },
     [navigate],
   );
-
-  const stagger = {
-    hidden: {},
-    show: {
-      transition: { staggerChildren: reduce ? 0 : 0.09, delayChildren: 0.1 },
-    },
-  };
-  const item = {
-    hidden: { opacity: 0, y: reduce ? 0 : 18 },
-    show: { opacity: 1, y: 0, transition: { duration: 0.7, ease } },
-  };
+  const onReady = useCallback(() => setReady(true), []);
+  const onFail = useCallback(() => setFailed(true), []);
+  const onBootDone = useCallback(() => {
+    markBootSeen();
+    setEntered(true);
+  }, []);
+  const closeTheater = useCallback(() => setTheater(null), []);
 
   return (
-    <>
-      <section className="hero" aria-labelledby="hero-title">
-        <div className="hero__stage" aria-hidden="true">
-          <Suspense fallback={<ClusterPoster className="hero__poster" />}>
-            <ClusterObject
-              className="hero__object"
-              reducedMotion={Boolean(reduce)}
-              scrollProgress={scroll}
-              onHover={onHover}
-              onSelect={onSelect}
-            />
-          </Suspense>
-        </div>
-
-        <motion.div
-          className="wrap hero__inner"
-          variants={stagger}
-          initial="hidden"
-          animate="show"
-        >
-          <motion.p className="hero__intro" variants={item}>
-            Sai Asish Y <span className="hero__sep">/</span> software engineer
-            <span className="hero__sep">/</span> distributed systems, low
-            latency infrastructure, databases
-          </motion.p>
-
-          <motion.h1 id="hero-title" className="hero__title" variants={item}>
-            <span className="hero__title-a">
-              I build
-              <br />
-              infrastructure
-            </span>
-            <span className="hero__title-b">
-              and keep it
-              <br />
-              <em>running.</em>
-            </span>
-          </motion.h1>
-
-          <motion.p className="hero__lede" variants={item}>
-            One block per project, {totalProjects} in all. Lit blocks are the
-            selected projects. Hover for the name, click to open.
-          </motion.p>
-
-          <motion.p className="hero__metric" variants={item}>
-            <span className="metric hero__count">{totalProjects}</span>
-            <span className="hero__metric-cap">
-              engineering
-              <br />
-              projects
-            </span>
-          </motion.p>
-
-          <motion.div className="hero__cta" variants={item}>
-            <Link to="/work" className="btn btn--solid">
-              Open the index <Arrow className="btn__arrow" />
-            </Link>
-            <a
-              className="tlink hero__gh"
-              href="https://github.com/SAY-5"
-              target="_blank"
-              rel="noreferrer"
-            >
-              <GitHubIcon size={13} /> github.com/SAY-5
-            </a>
-          </motion.div>
-        </motion.div>
-
-        {hover && (
-          <div
-            className="hero__tip"
-            role="status"
-            style={{ left: hover.x, top: hover.y }}
-          >
-            <span className="hero__tip-idx mono num">
-              {String(indexOf.get(hover.cell.name) ?? 0).padStart(3, "0")}
-            </span>
-            <span className="hero__tip-title">{hover.cell.title}</span>
-            <span className="hero__tip-meta">
-              {hover.cell.language} &middot; {hover.cell.category}
-            </span>
-          </div>
-        )}
-      </section>
-
-      <section className="selected section band" aria-labelledby="selected-title">
-        <div className="wrap">
-          <div className="selected__head">
-            <h2 id="selected-title" className="selected__title">
-              Selected work
-            </h2>
-            <p className="selected__sub">
-              {flagshipProjects.length} projects that cover most of what I do:
-              instrument control, distributed services, agents, and a few end to
-              end apps. Each one has a live demo on its page.
-            </p>
-          </div>
-          <ol className="rows rows--selected">
-            {flagshipProjects.map((p, i) => (
-              <ProjectRow
-                key={p.name}
-                project={p}
-                number={indexOf.get(p.name) ?? i + 1}
-                animIndex={i}
-                variant="selected"
+    <div
+      className={`home ${live ? 'home--live' : 'home--static'}`}
+      ref={root}
+      data-entered={entered ? 'true' : 'false'}
+    >
+      {live && (
+        <div className="scene" aria-hidden="true" data-ready={ready ? 'true' : 'false'}>
+          {/* Also catches the scene's own chunk failing to download. */}
+          <ErrorBoundary onError={onFail}>
+            <Suspense fallback={null}>
+              <SceneCanvas
+                eventSource={root}
+                onHover={onHover}
+                onSelect={onSelect}
+                onReady={onReady}
+                onFail={onFail}
               />
-            ))}
-          </ol>
-          <div className="selected__more">
-            <Link to="/work" className="btn btn--ghost">
-              All {totalProjects} projects
-            </Link>
-          </div>
+            </Suspense>
+          </ErrorBoundary>
         </div>
-      </section>
+      )}
+      <span className="home__progress" aria-hidden="true">
+        <span ref={progress} />
+      </span>
+      {booting && <Boot total={totalProjects} ready={ready} onDone={onBootDone} />}
 
-      <section className="spread section" aria-labelledby="spread-title">
-        <div className="wrap">
-          <h2 id="spread-title" className="spread__title">
-            By category
-          </h2>
-          <p className="spread__sub">
-            The same catalog grouped by category. Each row opens that group
-            in the index.
-          </p>
-          <ul className="spread__rows surface">
-            {categoryBuckets.map((b) => (
-              <li key={b.label}>
-                <Link
-                  to={`/work?c=${encodeURIComponent(b.label)}`}
-                  className="spread__row"
-                >
-                  <span className="spread__name">{b.label}</span>
-                  <span
-                    className="spread__blocks"
-                    aria-hidden="true"
-                    style={{ width: `${(b.count / maxCount) * 100}%` }}
-                  >
-                    {Array.from({ length: b.count }).map((_, i) => (
-                      <i key={i} />
-                    ))}
-                  </span>
-                  <span className="spread__count mono num">
-                    {String(b.count).padStart(2, "0")}
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
+      <Hero live={live} sceneReady={ready} />
+      <Statement />
+      <Showcase onRunDemo={setTheater} live={live} />
+      <Catalog live={live && ready} />
+      <OpenSource />
+      <Closing />
+
+      <DemoTheater name={theater} onClose={closeTheater} />
+
+      {hover && (
+        <div
+          className="scene-tip"
+          role="status"
+          ref={tip}
+          key={hover.cell.name}
+          style={{ left: hover.x, top: hover.y }}
+        >
+          <span className="scene-tip__idx mono num">
+            {String(indexOf.get(hover.cell.name) ?? 0).padStart(3, '0')}
+          </span>
+          <span className="scene-tip__title">{hover.cell.title}</span>
+          <span className="scene-tip__meta">
+            {hover.cell.language} &middot; {hover.cell.category}
+          </span>
         </div>
-      </section>
-    </>
+      )}
+    </div>
   );
 }

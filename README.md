@@ -3,13 +3,14 @@
 Sai Asish Y's portfolio (GitHub: [SAY-5](https://github.com/SAY-5)). One site
 that indexes projects: systems and infrastructure work, agents, web
 apps, and a few C++ experiments. There is a home page with the whole catalog
-rendered as one object, an index you can filter and search, and a page per
+rendered as one scene, an index you can filter and search, and a page per
 project with a summary, the parts worth knowing, and usually a live demo.
 
 ## Stack
 
 React 19, TypeScript, Vite, React Router, Framer Motion, and three.js through
-react-three-fiber for the hero object. The build is a static single page app.
+react-three-fiber for the home scene, with Lenis for wheel smoothing on that
+page. The build is a static single page app.
 
 ## Run it locally
 
@@ -29,7 +30,9 @@ npm run build    # type-check and produce a static build in dist/
 npm run preview  # serve the production build locally
 npm run lint     # run eslint
 npm run test:search # pure search and demo-link behavior
-npm run test:browser # production-build browser checks; run build first
+npm run test:unit    # scene formations, scroll mapping, palette ranking
+npm run test:browser # production-build browser checks (index and home); run build first
+npm run test:live    # the WebGL scene under software rendering; skips without WebGL 2
 ```
 
 Browser checks use the existing Google Chrome binary at
@@ -38,7 +41,7 @@ Browser checks use the existing Google Chrome binary at
 Chrome binary. The test runner creates and closes its own temporary browser
 profile and loopback-only preview server; it never attaches to personal tabs
 or downloads a browser. CI installs dependencies with lifecycle scripts
-disabled and runs both test suites.
+disabled and runs every test suite.
 
 Project search stays on `/work`. It matches repository names, titles,
 descriptions, categories, languages and stack entries, and combines the query
@@ -53,12 +56,44 @@ state remain in the URL for sharing and reloading.
 
 ## Layout
 
-- `/` home: the object, the selected projects, and the catalog by
-  category.
+- `/` home: one WebGL scene sits behind the page, one block per project. As
+  the page scrolls the same blocks re-form for each section: the catalog slab,
+  a street-level view behind the introduction, towers for the selected
+  projects, one row per category, a ring behind the open source figures, and
+  the `SAY-5` mark at the end. `src/lib/formations.ts` holds the poses and
+  `src/lib/scrollTimeline.ts` maps scroll position to a pair of formations.
+  The blocks lean toward the pointer, sparks hop between the selected
+  projects, and a Solid / Wire switch in the hero redraws the scene as
+  outlines. With reduced motion on, or without WebGL, the page is a plain
+  document with a static poster and no pinned sections.
 - `/work` index: the full project catalog with category and language filters, search,
   and sort. Filters live in the URL, so a filtered view can be shared.
 - `/p/:name` detail: summary, highlights, stack, links, and the demo when one
   exists.
+
+## Search from any page
+
+`Cmd+K` (or `Ctrl+K`) opens a palette that searches every project by title,
+repository name, language, category and stack, and jumps to the index or the
+profile links.
+
+## Sound
+
+Interface sounds are off on every visit until the header's Sound switch turns
+them on. They are synthesised with Web Audio in `src/lib/sound.ts`; there are
+no audio files.
+
+## Home page images and figures
+
+The selected-work frames on the home page are captures of the running demos:
+a still, and a short loop that plays while the project is on screen.
+Regenerate them with `node scripts/capture-showcase.mjs <origin>` against a
+running dev or preview server (it needs Chrome, plus `cwebp` and `img2webp`
+from libwebp).
+
+The open source figures are read at runtime from the daily build of the
+GitHub profile repository (`SAY-5/SAY-5`, `assets/numbers.json`), with the
+last known values in `src/data/site.ts` as the fallback.
 
 ## Demos
 

@@ -1,11 +1,9 @@
-import { Routes, Route, useLocation } from 'react-router-dom';
-import { useEffect } from 'react';
+import { Outlet, useLocation } from 'react-router-dom';
+import { useCallback, useEffect, useState } from 'react';
 import SiteHeader from './components/SiteHeader';
 import SiteFooter from './components/SiteFooter';
-import Home from './pages/Home';
-import Work from './pages/Work';
-import Detail from './pages/Detail';
-import NotFound from './pages/NotFound';
+import CommandPalette from './components/CommandPalette';
+import CursorFollower from './components/CursorFollower';
 import './styles/layout.css';
 
 function ScrollToTop() {
@@ -16,23 +14,39 @@ function ScrollToTop() {
   return null;
 }
 
+// The frame around every page: header, the routed page, footer, and the
+// project search that opens from anywhere.
 export default function App() {
+  const [searching, setSearching] = useState(false);
+  const openSearch = useCallback(() => setSearching(true), []);
+  const closeSearch = useCallback(() => setSearching(false), []);
+
+  // Cmd+K or Ctrl+K opens the project search from any page.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      // Autofill can dispatch keydown without a key.
+      if (e.key?.toLowerCase() !== 'k' || !(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey)
+        return;
+      e.preventDefault();
+      setSearching((open) => !open);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
   return (
     <>
       <a className="skip-link" href="#main">
         Skip to content
       </a>
       <ScrollToTop />
-      <SiteHeader />
+      <SiteHeader onSearch={openSearch} />
       <main id="main">
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/work" element={<Work />} />
-          <Route path="/p/:name" element={<Detail />} />
-          <Route path="*" element={<NotFound />} />
-        </Routes>
+        <Outlet />
       </main>
       <SiteFooter />
+      <CommandPalette open={searching} onClose={closeSearch} />
+      <CursorFollower />
     </>
   );
 }

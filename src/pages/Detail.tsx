@@ -36,7 +36,7 @@ export default function Detail() {
   return (
     <article className="detail">
       <div className="wrap">
-        <Link to="/work" className="detail__back">
+        <Link viewTransition to="/work" className="detail__back">
           <Arrow dir="left" size={13} /> Index
         </Link>
 
@@ -59,9 +59,9 @@ export default function Detail() {
               </>
             )}
           </motion.p>
-          <motion.h1 className="detail__title" variants={item}>
+          <h1 className="detail__title" style={{ viewTransitionName: 'project-title' }}>
             {project.title}
-          </motion.h1>
+          </h1>
           <motion.p className="detail__tagline" variants={item}>
             {project.tagline}
           </motion.p>
@@ -158,7 +158,7 @@ export default function Detail() {
 
         <nav className="detail__nav" aria-label="Project navigation">
           {prev ? (
-            <Link to={`/p/${prev.name}`} className="detail__nav-link">
+            <Link viewTransition to={`/p/${prev.name}`} className="detail__nav-link">
               <span className="detail__nav-dir"><Arrow dir="left" size={12} /> Previous</span>
               <span className="detail__nav-name">{prev.title}</span>
             </Link>
@@ -166,7 +166,7 @@ export default function Detail() {
             <span />
           )}
           {next ? (
-            <Link
+            <Link viewTransition
               to={`/p/${next.name}`}
               className="detail__nav-link detail__nav-link--next"
             >
